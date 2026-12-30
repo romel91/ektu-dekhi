@@ -73,13 +73,13 @@ Screen, sound and files travel encrypted, directly between the two computers. A 
 
 Plain JavaScript on Electron. The two computers talk over WebRTC.
 
-| Folder | What is in it |
-|---|---|
-| `src/main` | The app itself: windows, settings, files, mouse and keyboard control |
-| `src/renderer` | The screens, the connection, the password check, the picture |
-| `src/preload.js` | The only bridge between the two |
-| `tests/unit` | Fast tests, run on every push |
-| `tests/e2e` | Two copies of the app in a real session, and a delay measurement |
+| Folder           | What is in it                                                        |
+| ---------------- | -------------------------------------------------------------------- |
+| `src/main`       | The app itself: windows, settings, files, mouse and keyboard control |
+| `src/renderer`   | The screens, the connection, the password check, the picture         |
+| `src/preload.js` | The only bridge between the two                                      |
+| `tests/unit`     | Fast tests, run on every push                                        |
+| `tests/e2e`      | Two copies of the app in a real session, and a delay measurement     |
 
 ```
 npm ci
