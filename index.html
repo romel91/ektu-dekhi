@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Ektu Dekhi</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src wss: ws:; media-src blob: mediastream:">
+<style>
+:root{--ink:#1c2622;--mute:#5d6a64;--line:#d5dad5;--green:#17604f;--bg:#f4f5f2}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100vh;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:5px;padding:8px 13px}
+button:hover{border-color:#9aa69f}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.main{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}.main:hover{background:#114a3d}
+.ico{padding:7px;line-height:0}svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#home{flex:1;display:grid;grid-template-columns:1fr 1fr;min-height:0}
+section{padding:34px 38px;overflow:auto}section+section{background:#fff;border-left:1px solid var(--line)}
+h1{font-size:19px;margin:0 0 4px;font-weight:600}p{margin:0;color:var(--mute)}
+label{display:block;font-weight:600;font-size:13px;margin:22px 0 6px}
+.row{display:flex;gap:8px;align-items:center}
+.val{font:600 27px Consolas,monospace;letter-spacing:.5px;flex:1;user-select:text}
+input[type=text],input[type=password]{width:100%;border:1px solid #b9c2bc;border-radius:5px;padding:10px 12px;background:#fff}
+#rid{font:600 21px Consolas,monospace}
+.opt{display:flex;gap:9px;align-items:flex-start;font-weight:400;font-size:14px;margin:12px 0 0}.opt input{margin:4px 0 0;accent-color:var(--green)}
+.set{border-top:1px solid var(--line);margin-top:26px;padding-top:8px}
+#go{width:100%;margin-top:22px;padding:12px}
+#msg{min-height:42px;margin-top:14px}#msg.bad{color:#a92f20}
+footer{border-top:1px solid var(--line);background:#fff;padding:9px 16px;font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center}
+#dot{width:9px;height:9px;border-radius:50%;background:#c0912c}#dot.on{background:#2c9a63}
+#saved{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}#saved li{display:flex;border-bottom:1px solid var(--line)}
+#saved button{border:0;border-radius:0;background:none}#saved .pc{flex:1;text-align:left;padding:10px 4px;display:flex;gap:12px;align-items:baseline}#saved .pc:hover b{color:var(--green)}#saved .pc span{color:var(--mute);font:13px Consolas,monospace}#saved .pc i{margin-left:auto;font-style:normal;font-size:13px;color:var(--mute)}#saved .x{color:var(--mute)}#saved .x:hover{color:#a92f20}
+#stat{color:var(--mute);font-size:13px;margin-right:auto;white-space:nowrap}
+#view{flex:1;display:flex;flex-direction:column;min-height:0;background:#101513;position:relative}
+#tools{display:flex;gap:7px;align-items:center;padding:7px 10px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#tools select{border:1px solid var(--line);border-radius:5px;padding:7px;background:#fff}#who{font-weight:600}
+#tools .off{color:#a5aea9}#end{color:#a92f20}
+#screen{flex:1;width:100%;min-height:0;object-fit:contain;outline:0;cursor:none /* the other PC's pointer is part of the video, so show only that one */}
+#view:fullscreen #tools{position:absolute;z-index:2;top:0;left:50%;transform:translate(-50%,calc(-100% + 5px));border-radius:0 0 7px 7px;flex-wrap:nowrap}
+#view:fullscreen #tools:hover,#view:fullscreen #tools:focus-within{transform:translate(-50%,0)}
+#toast{position:fixed;bottom:50px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 15px;border-radius:5px;z-index:9;max-width:80%}
+</style></head><body>
+<div id="home">
+ <section>
+  <h1>This PC</h1><p>Give these to the person who should connect here.</p>
+  <label>Your ID</label><div class="row"><span class="val" id="myid"></span><button id="copy">Copy both</button></div>
+  <label>One-time password</label><div class="row"><span class="val" id="mypw"></span><button class="ico" id="fresh" title="New password" aria-label="New password"><svg viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button></div>
+  <div class="set">
+   <label class="opt"><input type="checkbox" id="allow" checked><span>Let the other person use my mouse and keyboard<br><small id="why" hidden>Not available: Smart App Control in Windows blocks this on your PC, so others can only view your screen.</small></span></label>
+   <label class="opt"><input type="checkbox" id="auto"><span id="autotext">Start with Windows and stay in the tray</span></label>
+   <label for="perm">Fixed password for unattended access</label>
+   <div class="row"><input type="password" id="perm" placeholder="At least 10 characters"><button id="setperm">Save</button><button id="delperm" hidden>Remove</button></div>
+   <div class="row" style="margin-top:16px"><button id="access" hidden>Allow access on this Mac</button><button id="admin">Restart as administrator</button><button id="folder">Received files</button></div>
+  </div>
+ </section>
+ <section>
+  <h1>Connect to another PC</h1><p>Ektu Dekhi must be open on that PC.</p>
+  <form id="form">
+   <label for="rid">ID</label><input type="text" id="rid" inputmode="numeric" autocomplete="off" placeholder="000 000 000">
+   <label for="rpw">Password</label><input type="password" id="rpw" autocomplete="off">
+   <label class="opt"><input type="checkbox" id="keep" checked><span>Save this PC, so one click connects next time<br><small>Works when that PC has a fixed password.</small></span></label>
+   <button class="main" id="go">Connect</button>
+  </form>
+  <p id="msg" role="status"></p>
+  <div id="savedbox" hidden><label>Saved PCs</label><ul id="saved"></ul></div>
+  <div id="hosting" hidden><p id="hostwho"></p><div class="row" style="margin-top:12px"><button id="hsend">Send a file</button><button id="hend">Disconnect</button></div></div>
+ </section>
+</div>
+<div id="view" hidden>
+ <div id="tools"><span id="who"></span><span id="stat"></span>
+  <select id="disp" aria-label="Screen"></select>
+  <select id="qual" aria-label="Quality"><option value="balanced">Balanced</option><option value="sharp">Sharp text</option><option value="smooth">Smooth motion</option><option value="low">Slow internet</option></select>
+  <select id="keys" aria-label="Send keys"></select>
+  <button class="ico" id="snd" title="Sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4zM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
+  <button class="ico" id="clip" title="Shared clipboard" aria-label="Shared clipboard"><svg viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></button>
+  <button class="ico" id="send" title="Send a file" aria-label="Send a file"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg></button>
+  <button class="ico" id="full" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
+  <button id="end">Disconnect</button></div>
+ <video id="screen" autoplay playsinline tabindex="0"></video>
+</div>
+<footer><span id="dot"></span><span id="net">Connecting to the network...</span></footer>
+<div id="toast" role="status" hidden></div><input type="file" id="pick" multiple hidden>
+<script src="auth.js"></script><script src="renderer.js"></script></body></html>

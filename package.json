@@ -1,0 +1,58 @@
+{
+  "name": "ektu-dekhi",
+  "productName": "Ektu Dekhi",
+  "version": "1.1.2",
+  "description": "Free remote desktop for Windows and Mac",
+  "author": "Habibur Rahman Romel",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test.js",
+    "e2e": "node e2e.js",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "build": {
+    "appId": "com.ektudekhi.app",
+    "files": [
+      "main.js",
+      "preload.js",
+      "input.js",
+      "input-mac.js",
+      "auth.js",
+      "renderer.js",
+      "index.html",
+      "bar.html",
+      "build/icon.png"
+    ],
+    "npmRebuild": false,
+    "electronLanguages": [
+      "en-US"
+    ],
+    "win": {
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "EktuDekhi-Windows-Setup.exe"
+    },
+    "afterPack": "build/sign-mac.js",
+    "mac": {
+      "icon": "build/icon.png",
+      "identity": null,
+      "category": "public.app-category.utilities",
+      "target": [
+        "zip"
+      ],
+      "artifactName": "EktuDekhi-Mac-${arch}.zip"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "koffi": "^3.6.0"
+  }
+}
