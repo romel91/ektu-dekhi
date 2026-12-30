@@ -155,6 +155,9 @@ function setUpToolbar() {
 
 function setUpSystemEvents() {
   api.onStop(() => end());
+  api.onPointer(shape => {
+    if (state.session?.role === 'host') tell(state.session, { t: 'cursor', c: shape });
+  });
   api.onClip(text => {
     if (state.shareClipboard && state.session?.authed) tell(state.session, { t: 'clip', text });
   });

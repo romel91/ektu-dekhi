@@ -88,4 +88,4 @@ async function finish(work) {
   process.exit();
 }
 
-module.exports = { launch, openPage, finish, sleep, folder };
+module.exports = { launch, openPage, finish, sleep, folder, processes };

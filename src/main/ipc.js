@@ -79,6 +79,7 @@ function setSession(role, label) {
   if (!role) {
     clipboardSync.stop();
     input.releaseAll();
+    input.pointer?.stop();
     sharedRect = null;
     windows.hideBar();
     return;
@@ -106,6 +107,7 @@ function register() {
     sources: listScreens,
     'share-display': shareDisplay,
     release: input.releaseAll,
+    'viewer-draws-pointer': () => input.pointer?.start(shape => windows.send('pointer', shape)),
     session: setSession,
     'clip-write': clipboardSync.write,
     'file-open': files.open,

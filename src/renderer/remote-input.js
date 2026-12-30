@@ -1,11 +1,13 @@
 // Mouse and keyboard: the viewer sends them, the host checks and applies them.
 import { $ } from './dom.js';
+import { isNew, translateKey } from './input-rules.js';
 import { isViewing, state, tell } from './state.js';
 
 const MAX_QUEUED = 4096; // skip pointer positions while the line is busy
 const MODIFIER = /^(Meta|Shift|Alt|Control)/;
 const screen = $('screen');
 let sequence = 0;
+let inputCount = 0;
 
 // ---------- viewer ----------
 
@@ -23,19 +25,28 @@ function position(e) {
   };
 }
 
+// Clicks and keys go out twice: on the fast channel, so one lost packet does not hold them up, and on the
+// reliable one, so they always arrive. The host uses whichever is first.
+function sendReliably(message) {
+  const { move } = state.session;
+  const counted = { ...message, k: ++inputCount };
+  if (move?.readyState === 'open') move.send(JSON.stringify(counted));
+  tell(state.session, counted);
+}
+
 function sendPointer(e, message) {
   const at = isViewing() && position(e);
   if (!at) return;
   const full = { ...message, ...at, n: ++sequence };
   const channel = state.session.move;
-  if (message.t !== 'move' || channel?.readyState !== 'open') tell(state.session, full);
+  if (message.t !== 'move' || channel?.readyState !== 'open') sendReliably(full);
   else if (channel.bufferedAmount < MAX_QUEUED) channel.send(JSON.stringify(full));
 }
 
 const onKey = down => e => {
   if (!isViewing()) return;
   e.preventDefault();
-  const send = d => tell(state.session, { t: 'key', c: e.code, d });
+  const send = d => sendReliably({ t: 'key', c: e.code, d });
   // macOS sends no key-up while Cmd is held, and reports Caps Lock as a state, so tap those.
   const tap = state.cfg.mac && (e.code === 'CapsLock' || (e.metaKey && !MODIFIER.test(e.code)));
   if (!tap) return send(down);
@@ -72,6 +83,12 @@ export function setUpViewerInput() {
   screen.onblur = () => isViewing() && tell(state.session, { t: 'release' });
 }
 
+// The host reports the shape, so the pointer can be drawn here without delay.
+// 'none' means the pointer in the picture is the one to look at.
+export function showPointer(shape) {
+  screen.style.cursor = typeof shape === 'string' && /^[a-z-]{2,12}$/.test(shape) ? shape : 'none';
+}
+
 // combo such as 'AltLeft+Tab'
 export function sendCombo(combo) {
   const keys = combo.split('+');
@@ -82,7 +99,8 @@ export function sendCombo(combo) {
 
 // ---------- host ----------
 
-export function applyInput(session, message) {
+export function applyInput(session, message, fast = false) {
+  if (!isNew(session, message, fast)) return;
   if (state.session !== session || !state.cfg.control || !$('allow').checked) return;
   if (message.t === 'move' || message.t === 'btn') {
     const late = message.n < (session.lastSequence || 0);
@@ -93,13 +111,4 @@ export function applyInput(session, message) {
     message.c = translateKey(message.c, session.viewerMac, state.cfg.mac);
   }
   api.input(message);
-}
-
-// Mac and Windows keep copy, paste etc. on different keys, so Cmd and Ctrl are translated.
-export function translateKey(code, fromMac, toMac) {
-  if (fromMac && !toMac) return code.replace('Meta', 'Control');
-  if (!fromMac && toMac) {
-    return code.startsWith('Control') ? code.replace('Control', 'Meta') : code.replace('Meta', 'Control');
-  }
-  return code;
 }

@@ -4,7 +4,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { launch, openPage, finish, sleep, folder } = require('./launch');
+const { launch, openPage, finish, sleep, folder, processes } = require('./launch');
 const native = require('./native');
 
 const HOST_PORT = 9331;
@@ -120,6 +120,45 @@ async function realClicks() {
   pass('real left, double and right click, and wheel');
 }
 
+async function instantPointer() {
+  if (!native) return;
+  assert(native.arrowIsVisible(), 'this computer has no coloured arrow to test with');
+  const cursor = `getComputedStyle($('screen')).cursor`;
+  const move = x => viewer.command('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: 300 });
+  const before = native.cursor();
+  for (let i = 0; i < 40 && native.arrowIsVisible(); i++) {
+    await move(400 + i);
+    await sleep(100);
+  }
+  assert(!native.arrowIsVisible(), 'the pointer is still in the picture');
+  await viewer.until(`${cursor} !== 'none'`, 'the viewer draws the pointer', 3000);
+  pass('the viewer draws the pointer itself:', await viewer.run(cursor));
+
+  native.moveTo(before[0] + 40, before[1] + 40); // the person at this computer moves the mouse
+  await viewer.until(`${cursor} === 'none'`, 'the pointer goes back', 3000);
+  assert(native.arrowIsVisible());
+  native.moveTo(...before);
+  pass('a person at the computer gets the pointer back at once');
+}
+
+// Stopping the app by force must not leave this computer without a pointer. Runs last.
+async function pointerAfterCrash() {
+  if (!native) return;
+  await connect('another password');
+  await viewer.until(VIDEO, 'connected for the crash test');
+  await sleep(1500);
+  for (let i = 0; i < 40 && native.arrowIsVisible(); i++) {
+    await viewer.command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 420 + i, y: 320 });
+    await sleep(100);
+  }
+  assert(!native.arrowIsVisible());
+  await sleep(3000); // the helper needs a moment to start
+  processes[0].kill('SIGKILL');
+  for (let i = 0; i < 60 && !native.arrowIsVisible(); i++) await sleep(100);
+  assert(native.arrowIsVisible(), 'the pointer did not come back');
+  pass('the pointer comes back after a crash');
+}
+
 async function fileTransfer() {
   const name = `ektu-dekhi-test-${Date.now()}.bin`;
   await viewer.run(`sendFiles([new File([new Uint8Array(9e6).map((_, i) => i * 7)], '..\\\\..\\\\${name}')])`);
@@ -187,8 +226,7 @@ async function savedComputer() {
 async function oneClick() {
   await clickTile();
   await viewer.until(VIDEO, 'one click');
-  assert.equal(await viewer.run(`getComputedStyle($('screen')).cursor`), 'none');
-  pass('saved computer connects with one click, one pointer');
+  pass('saved computer connects with one click');
   await viewer.until(`/fps/.test($('stat').textContent)`, 'numbers');
   pass('numbers:', await viewer.run(`$('stat').textContent`));
   await viewer.screenshot('session.png');
@@ -203,6 +241,7 @@ async function oneClick() {
   assert.match(fs.readFileSync(log, 'utf8'), /fps=\d+ mbps=/);
   pass('performance log');
   await disconnect();
+  if (native) assert(native.arrowIsVisible(), 'the pointer was not restored after the session');
 
   const history = fs.readFileSync(path.join(folder, String(HOST_PORT), 'connection-history.txt'), 'utf8');
   assert.match(history, /refused: wrong password/);
@@ -222,6 +261,8 @@ async function changedPassword() {
   pass('changed password is noticed');
 }
 
+if (native) process.on('exit', native.restorePointers);
+
 finish(async () => {
   const exe = process.argv[2];
   [host, viewer] = await Promise.all([launch(HOST_PORT, exe), launch(VIEWER_PORT, exe)]);
@@ -231,11 +272,14 @@ finish(async () => {
   await wrongPassword();
   const password = await oneTimePassword();
   await mouseAndKeyboard();
+  await instantPointer();
   await fileTransfer();
   await reconnects();
   await passwordChanges(password);
   await savedComputer();
   await oneClick();
   await changedPassword();
+  await viewer.run(`$('ask').close()`);
+  await pointerAfterCrash();
   console.log('All passed. Screenshots:', folder);
 });

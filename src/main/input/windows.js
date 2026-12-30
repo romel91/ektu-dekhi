@@ -1,4 +1,6 @@
 // Windows may refuse this unsigned native library (Smart App Control). Then the app still runs, view-only.
+const pointer = require('./pointer-windows');
+
 let SendInput,
   GetSystemMetrics,
   isAdmin = () => 0,
@@ -10,6 +12,7 @@ try {
   GetSystemMetrics = user32.func('int __stdcall GetSystemMetrics(int i)');
   isAdmin = koffi.load('shell32.dll').func('int __stdcall IsUserAnAdmin()');
   available = true;
+  pointer.setUp(user32);
 } catch (e) {
   console.error('Mouse and keyboard control is unavailable:', e.message);
 }
@@ -119,8 +122,9 @@ function handle(m, rect) {
   if (num(m.x) && num(m.y)) {
     const c = n => Math.min(1, Math.max(0, n));
     const v = { x: GetSystemMetrics(76), y: GetSystemMetrics(77), w: GetSystemMetrics(78), h: GetSystemMetrics(79) };
-    const [ax, ay] = toAbsolute(rect.x + c(m.x) * (rect.width - 1), rect.y + c(m.y) * (rect.height - 1), v);
-    mouse(0xc001, ax, ay);
+    const [x, y] = [rect.x + c(m.x) * (rect.width - 1), rect.y + c(m.y) * (rect.height - 1)];
+    mouse(0xc001, ...toAbsolute(x, y, v));
+    pointer.moved(x, y);
   }
   if (m.t === 'btn' && BTN[m.b]) {
     mouse(BTN[m.b][m.d ? 0 : 1]);
@@ -139,5 +143,6 @@ function releaseAll() {
   for (const b of buttons) mouse(BTN[b][1]);
   keys.clear();
   buttons.clear();
+  pointer.show();
 }
-module.exports = { available, handle, releaseAll, isAdmin: () => !!isAdmin(), toAbsolute, SC };
+module.exports = { pointer, available, handle, releaseAll, isAdmin: () => !!isAdmin(), toAbsolute, SC };

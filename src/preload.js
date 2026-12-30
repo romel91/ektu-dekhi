@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('api', {
   sources: call('sources'),
   shareDisplay: call('share-display'),
   release: call('release'),
+  viewerDrawsPointer: call('viewer-draws-pointer'),
   session: call('session'),
   clipWrite: call('clip-write'),
   fileOpen: call('file-open'),
@@ -36,6 +37,7 @@ contextBridge.exposeInMainWorld('api', {
   input: message => ipcRenderer.send('input', message),
   barStop: () => ipcRenderer.send('bar-stop'),
   onClip: fn => ipcRenderer.on('clip', (event, text) => fn(text)),
+  onPointer: fn => ipcRenderer.on('pointer', (event, shape) => fn(shape)),
   onStop: fn => ipcRenderer.on('stop', () => fn()),
   onBar: fn => ipcRenderer.on('bar', (event, text) => fn(text)),
 });

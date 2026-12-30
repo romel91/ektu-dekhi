@@ -3,7 +3,7 @@ import * as auth from './auth.js';
 import { $, say, spaced, toast } from './dom.js';
 import { isFileChannel, receiveFile } from './file-transfer.js';
 import { newOneTimePassword } from './passwords.js';
-import { applyInput } from './remote-input.js';
+import { applyInput, showPointer } from './remote-input.js';
 import { askPassword, nameOf, saveBlurredPicture, setLive, showSaved } from './saved-computers.js';
 import { applyQuality, shareScreen, withStartBitrate } from './screen-share.js';
 import { idOf, isOurs, peerOf, signal } from './signalling.js';
@@ -213,10 +213,11 @@ function useControlChannel(session, channel) {
 }
 
 function usePointerChannel(session, channel) {
+  session.moveIn = channel;
   channel.onmessage = e => {
     try {
       const message = JSON.parse(e.data);
-      if (message.t === 'move') applyInput(session, message);
+      if (INPUT.includes(message.t)) applyInput(session, message, true);
     } catch {
       // a broken position is simply skipped
     }
@@ -293,7 +294,7 @@ async function startViewing(session, host) {
   }
   setLive(session.id, true);
   setTimeout(() => state.session === session && !session.hasPicture && saveBlurredPicture(session.id), 4000);
-  tell(session, { t: 'start', quality: $('qual').value, os: state.cfg.mac ? 'mac' : 'win' });
+  tell(session, { t: 'start', quality: $('qual').value, os: state.cfg.mac ? 'mac' : 'win', pointer: true });
 }
 
 function showScreens(displays) {
@@ -379,6 +380,7 @@ async function onDescription(session, description) {
 }
 
 async function onHostMessage(session, message) {
+  if (message.t === 'cursor') return showPointer(message.c);
   if (message.t === 'note') toast(String(message.text).slice(0, 200));
   if (message.t !== 'pic') return;
   session.hasPicture = true;
@@ -403,6 +405,7 @@ async function onStart(session, message) {
   session.viewerMac = message.os === 'mac';
   session.quality = message.quality;
   await checkControl();
+  if (message.pointer === true) await api.viewerDrawsPointer(); // older versions cannot draw it
   if (!state.cfg.control) {
     const reason = state.cfg.mac ? 'that Mac has not allowed' : 'Windows on that PC blocks';
     tell(session, { t: 'note', text: `View only: ${reason} mouse and keyboard control.` });
@@ -425,6 +428,7 @@ export function end(why = '') {
   api.session(null);
   if (document.fullscreenElement) document.exitFullscreen();
   $('screen').srcObject = null;
+  showPointer('none');
   $('view').hidden = true;
   $('home').hidden = false;
   $('hosting').hidden = true;

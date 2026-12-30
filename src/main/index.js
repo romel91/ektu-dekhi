@@ -1,9 +1,11 @@
 const { app, Menu, session } = require('electron');
+const pointerGuard = require('./input/pointer-guard');
 
 // Show every frame the moment it is decoded instead of smoothing playback like a film.
 app.commandLine.appendSwitch('force-fieldtrials', 'WebRTC-ForcePlayoutDelay/min_ms:0,max_ms:0/');
 
-if (app.requestSingleInstanceLock()) start();
+if (pointerGuard.watchedPid()) pointerGuard.run(pointerGuard.watchedPid());
+else if (app.requestSingleInstanceLock()) start();
 else app.quit();
 
 function start() {
@@ -17,7 +19,9 @@ function start() {
   app.on('before-quit', () => {
     windows.allowQuit();
     input.releaseAll();
+    input.pointer?.stop();
   });
+  app.on('render-process-gone', input.releaseAll);
 
   app.whenReady().then(() => {
     // The page may capture the screen, go full screen and lock the keyboard for it. Nothing else.

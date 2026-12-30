@@ -3,13 +3,13 @@ import { state, tell } from './state.js';
 import { readStats } from './stats.js';
 
 const LOG_EVERY_MS = 5000;
-const START_KBPS = 1500; // start near full quality instead of ramping up from a blurry picture
+const START_KBPS = 2500; // start near full quality instead of ramping up from a blurry picture
 
-// The default must leave room on a 10 Mbps line.
+// Upper limits; WebRTC goes lower by itself on a slower line. The default must leave room on a 10 Mbps line.
 const QUALITY = {
-  balanced: { hint: 'motion', bitrate: 3.5e6, fps: 60, scale: 1 },
+  balanced: { hint: 'motion', bitrate: 6e6, fps: 60, scale: 1 },
   sharp: { hint: 'detail', bitrate: 8e6, fps: 30, scale: 1 },
-  smooth: { hint: 'motion', bitrate: 6e6, fps: 60, scale: 1 },
+  smooth: { hint: 'motion', bitrate: 10e6, fps: 60, scale: 1 },
   low: { hint: 'motion', bitrate: 7e5, fps: 15, scale: 1.5 },
 };
 
