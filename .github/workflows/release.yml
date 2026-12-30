@@ -1,0 +1,38 @@
+# Push a tag such as v1.2.0 and this builds, checks and publishes the Windows and Mac downloads.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, args: --win nsis --x64, app: 'dist/win-unpacked/Ektu Dekhi.exe', file: EktuDekhi-Windows-Setup.exe }
+          - { os: macos-latest, args: --mac zip --arm64, app: 'dist/mac-arm64/Ektu Dekhi.app/Contents/MacOS/Ektu Dekhi', file: EktuDekhi-Mac-arm64.zip }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm test
+      - run: npx electron-builder ${{ matrix.args }} --publish never
+      - if: runner.os == 'macOS'
+        run: codesign --verify --deep --strict "dist/mac-arm64/Ektu Dekhi.app"
+      - run: node smoke.js "${{ matrix.app }}"
+        timeout-minutes: 3
+      - uses: actions/upload-artifact@v4
+        with: { name: '${{ matrix.file }}', path: 'dist/${{ matrix.file }}', if-no-files-found: error }
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "Ektu Dekhi ${GITHUB_REF_NAME#v}" --generate-notes
+        env: { GH_TOKEN: '${{ github.token }}' }

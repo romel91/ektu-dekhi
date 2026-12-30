@@ -1,36 +1,74 @@
 # Ektu Dekhi
 
-Free remote desktop for Windows and Mac. See and control another computer with an ID and a password. No account, no ads, no time limit.
+See and control another computer over the internet. Free, with no account, no ads and no time limit. Works between Windows and Mac.
+
+![The Ektu Dekhi home screen, with your ID on the left and your saved computers on the right](docs/home.png)
 
 ## Download
 
-| Computer | Link |
+### [Download for Windows](https://github.com/romel91/ektu-dekhi/releases/latest/download/EktuDekhi-Windows-Setup.exe)
+Windows 10 or 11
+
+### [Download for Mac](https://github.com/romel91/ektu-dekhi/releases/latest/download/EktuDekhi-Mac-arm64.zip)
+Macs with an Apple chip (M1 or newer)
+
+Install it on **both** computers: yours, and the one you want to control.
+
+## Install on Windows
+
+1. Open the file you downloaded. It installs and starts by itself.
+2. If Windows shows a blue "Windows protected your PC" message, click **More info**, then **Run anyway**. It appears because the app does not have a paid certificate.
+
+## Install on Mac
+
+1. Open the downloaded ZIP and drag **Ektu Dekhi** into **Applications**.
+2. Open it. If the Mac blocks it, click **Done**, go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
+3. To let others see and control this Mac, also in **Privacy & Security**, turn on Ektu Dekhi under **Screen Recording** and **Accessibility**. Then quit the app and open it again.
+
+## Connect to a computer
+
+1. On the **other** computer, open Ektu Dekhi. Its **ID** and **one-time password** are on the left.
+2. On **your** computer, type that ID at the top and click **Connect**.
+3. Type the password and click **Connect**. You now see the other screen and can use its mouse and keyboard.
+
+![Typing the password of the other computer](docs/password.png)
+
+The one-time password changes after every session.
+
+## Connect in one click next time
+
+1. On the other computer, open **Settings** (the icon at the top right) and save a **fixed password** of at least 10 characters.
+2. Connect to it once with that fixed password, with **Save this computer** turned on.
+3. From then on, click its picture on your home screen to connect.
+
+To reach that computer after it restarts, also turn on **Start with Windows** (on a Mac, **Open at login**) in its Settings.
+
+![The settings, with the fixed password](docs/settings.png)
+
+## If something does not work
+
+| Problem | What to do |
 |---|---|
-| Windows 10 / 11 | [**Download for Windows**](https://github.com/romel91/ektu-dekhi/releases/latest/download/EktuDekhi-Windows-Setup.exe) |
-| Mac with Apple chip (M1 or newer) | [**Download for Mac**](https://github.com/romel91/ektu-dekhi/releases/latest/download/EktuDekhi-Mac-arm64.zip) |
+| It is slow | Choose **Slow internet** in the bar at the top of the session. Use a network cable or sit closer to the Wi-Fi. |
+| "That PC is not online" | Open Ektu Dekhi on the other computer and check the ID. |
+| You can see the screen but not click | On the other computer, turn on **Allow mouse and keyboard**. On a Mac, also allow **Accessibility**. |
+| You cannot click in one Windows program | That program runs as administrator. On that computer, choose **Settings > Restart as administrator**. |
+| "Could not reach that PC" | It may be in another session, or a strict office or mobile network may be blocking it. Try another network. |
+| Windows blocks the app completely | Smart App Control is on, and it does not allow apps without a paid certificate. |
 
-**Windows:** open the file and it installs by itself. The app is not code-signed, so if Windows shows a blue warning, choose **More info**, then **Run anyway**. PCs with Smart App Control turned on may block it.
+## Stay safe
 
-**Mac:** unzip, move Ektu Dekhi to Applications and open it. If macOS blocks it, go to System Settings > Privacy & Security and choose **Open Anyway**. To let others see and control the Mac, allow Ektu Dekhi under Screen Recording and Accessibility, then reopen it. The Mac version is new and less tested.
+Anyone with your ID and password can control your computer. Share them only with people you trust, and never with someone who calls you unexpectedly. Click **Disconnect** at any time to end a session.
 
-## Use
+Screen, sound and files travel encrypted, directly between the two computers. A free public server (PeerJS) is used only to help them find each other.
 
-1. Open Ektu Dekhi on both computers.
-2. On one, type the ID and password shown on the other.
-
-Only give your ID and password to people you trust. They can control your computer until you disconnect.
-
-## Good to know
-
-- Screen, sound and files go directly between the two computers, encrypted. The free PeerJS server is only used to find the other computer.
-- There is no relay server, so two very strict networks may not connect.
-
-## Build
+## For developers
 
 ```
 npm ci
+npm start
 npm test
 npm run dist
 ```
 
-The Mac version is built on Linux or WSL with `bash build/mac.sh --arm64`.
+Push a tag such as `v1.2.0` and GitHub builds, checks and publishes both downloads.
