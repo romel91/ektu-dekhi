@@ -10,19 +10,30 @@ jobs:
     strategy:
       matrix:
         include:
-          - { os: windows-latest, args: --win nsis --x64, app: 'dist/win-unpacked/Ektu Dekhi.exe', file: EktuDekhi-Windows-Setup.exe }
-          - { os: macos-latest, args: --mac zip --arm64, app: 'dist/mac-arm64/Ektu Dekhi.app/Contents/MacOS/Ektu Dekhi', file: EktuDekhi-Mac-arm64.zip }
+          - {
+              os: windows-latest,
+              args: --win nsis --x64,
+              app: 'dist/win-unpacked/Ektu Dekhi.exe',
+              file: EktuDekhi-Windows-Setup.exe,
+            }
+          - {
+              os: macos-latest,
+              args: --mac zip --arm64,
+              app: 'dist/mac-arm64/Ektu Dekhi.app/Contents/MacOS/Ektu Dekhi',
+              file: EktuDekhi-Mac-arm64.zip,
+            }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - run: npm ci
+      - run: npm run lint
       - run: npm test
       - run: npx electron-builder ${{ matrix.args }} --publish never
       - if: runner.os == 'macOS'
         run: codesign --verify --deep --strict "dist/mac-arm64/Ektu Dekhi.app"
-      - run: node smoke.js "${{ matrix.app }}"
+      - run: node tests/e2e/smoke.js "${{ matrix.app }}"
         timeout-minutes: 3
       - uses: actions/upload-artifact@v4
         with: { name: '${{ matrix.file }}', path: 'dist/${{ matrix.file }}', if-no-files-found: error }

@@ -7,9 +7,11 @@ See and control another computer over the internet. Free, with no account, no ad
 ## Download
 
 ### [Download for Windows](https://github.com/romel91/ektu-dekhi/releases/latest/download/EktuDekhi-Windows-Setup.exe)
+
 Windows 10 or 11
 
 ### [Download for Mac](https://github.com/romel91/ektu-dekhi/releases/latest/download/EktuDekhi-Mac-arm64.zip)
+
 Macs with an Apple chip (M1 or newer)
 
 Install it on **both** computers: yours, and the one you want to control.
@@ -47,28 +49,45 @@ To reach that computer after it restarts, also turn on **Start with Windows** (o
 
 ## If something does not work
 
-| Problem | What to do |
-|---|---|
-| It is slow | Choose **Slow internet** in the bar at the top of the session. Use a network cable or sit closer to the Wi-Fi. |
-| "That PC is not online" | Open Ektu Dekhi on the other computer and check the ID. |
-| You can see the screen but not click | On the other computer, turn on **Allow mouse and keyboard**. On a Mac, also allow **Accessibility**. |
-| You cannot click in one Windows program | That program runs as administrator. On that computer, choose **Settings > Restart as administrator**. |
-| "Could not reach that PC" | It may be in another session, or a strict office or mobile network may be blocking it. Try another network. |
-| Windows blocks the app completely | Smart App Control is on, and it does not allow apps without a paid certificate. |
+| Problem                                 | What to do                                                                                                     |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| It is slow                              | Choose **Slow internet** in the bar at the top of the session. Use a network cable or sit closer to the Wi-Fi. |
+| "That PC is not online"                 | Open Ektu Dekhi on the other computer and check the ID.                                                        |
+| You can see the screen but not click    | On the other computer, turn on **Allow mouse and keyboard**. On a Mac, also allow **Accessibility**.           |
+| You cannot click in one Windows program | That program runs as administrator. On that computer, choose **Settings > Restart as administrator**.          |
+| "Could not reach that PC"               | It may be in another session, or a strict office or mobile network may be blocking it. Try another network.    |
+| Windows blocks the app completely       | Smart App Control is on, and it does not allow apps without a paid certificate.                                |
 
 ## Stay safe
 
 Anyone with your ID and password can control your computer. Share them only with people you trust, and never with someone who calls you unexpectedly. Click **Disconnect** at any time to end a session.
 
+In **Settings** you can also:
+
+- open **Who connected here**, a list of every connection and every wrong password
+- turn off **Share copied text**, if you copy passwords or client details
+
 Screen, sound and files travel encrypted, directly between the two computers. A free public server (PeerJS) is used only to help them find each other.
 
 ## For developers
 
+Plain JavaScript on Electron. The two computers talk over WebRTC.
+
+| Folder | What is in it |
+|---|---|
+| `src/main` | The app itself: windows, settings, files, mouse and keyboard control |
+| `src/renderer` | The screens, the connection, the password check, the picture |
+| `src/preload.js` | The only bridge between the two |
+| `tests/unit` | Fast tests, run on every push |
+| `tests/e2e` | Two copies of the app in a real session, and a delay measurement |
+
 ```
 npm ci
-npm start
-npm test
-npm run dist
+npm start           # run from source
+npm run lint        # code style
+npm test            # unit tests
+npm run test:e2e    # a real session on this computer
+npm run dist        # build the Windows installer
 ```
 
-Push a tag such as `v1.2.0` and GitHub builds, checks and publishes both downloads.
+To release, raise the version in `package.json`, then push a tag such as `v1.3.0`. GitHub builds, checks and publishes both downloads.

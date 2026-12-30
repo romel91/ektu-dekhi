@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Ektu Dekhi</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src wss: ws:; media-src blob: mediastream:; img-src data:">
+<link rel="stylesheet" href="styles.css"></head><body>
+<svg hidden><symbol id="i-pc" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol></svg>
+<div id="home">
+ <aside id="me">
+  <div class="scr" id="mypic"><svg><use href="#i-pc"/></svg></div>
+  <h1 id="myname"></h1>
+  <div class="k">Your ID</div><span class="val" id="myid"></span>
+  <div class="k">One-time password</div><div class="row"><span class="val" id="mypw"></span><button class="ico" id="fresh" title="New password" aria-label="New password"><svg viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button></div>
+  <button id="copy">Copy ID and password</button>
+  <label class="sw"><input type="checkbox" id="allow" checked><span>Allow mouse and keyboard<br><small id="why" hidden>Not available: Smart App Control in Windows blocks this on your PC, so others can only view your screen.</small></span></label>
+  <button id="access" style="margin-top:12px" hidden>Allow access on this Mac</button>
+  <div class="net"><span class="dot" id="dot"></span><span id="net">Connecting to the network...</span></div>
+ </aside>
+ <div id="top">
+  <form id="form"><input type="text" id="rid" aria-label="ID or name of the other computer" autocomplete="off" spellcheck="false" placeholder="ID or computer name"><button class="main" id="go">Connect</button></form>
+  <div id="hosting" hidden><p id="hostwho"></p><button id="hsend">Send a file</button><button id="hend">Disconnect</button></div>
+  <button class="ico" id="opts" title="Settings" aria-label="Settings" style="margin-top:8px"><svg><use href="#i-gear"/></svg></button>
+ </div>
+ <main id="list"><p id="msg" role="status"></p>
+  <div id="savedbox"><h2>Your computers</h2><ul id="saved"></ul></div>
+  <p id="none"><b>No computers saved yet</b>Open Ektu Dekhi on the other computer and type its ID above. After you connect once, it stays here with its wallpaper.</p>
+ </main>
+</div>
+
+<dialog id="ask"><form id="pwform">
+ <h2 id="askwho"></h2><p>Type the password shown on that computer.</p>
+ <label class="f" for="rpw">Password</label><input type="password" id="rpw" autocomplete="off"><p class="err" id="askerr" role="alert"></p>
+ <label class="sw"><input type="checkbox" id="keep" checked><span>Save this computer<br><small>With a fixed password, it connects in one click next time.</small></span></label>
+ <div class="end"><button type="button" data-close>Cancel</button><button class="main">Connect</button></div></form></dialog>
+
+<dialog id="ren"><form id="renform"><h2>Rename computer</h2><label class="f" for="nick">Name</label><input type="text" id="nick" maxlength="40" autocomplete="off">
+ <div class="end"><button type="button" data-close>Cancel</button><button class="main">Save</button></div></form></dialog>
+
+<dialog id="settings"><h2>Settings</h2>
+ <label class="f" for="perm">Fixed password</label><p style="margin-bottom:8px">Lets you connect to this computer in one click, even when nobody is here.</p>
+ <div class="row"><input type="password" id="perm" placeholder="At least 10 characters"><button id="setperm">Save</button><button id="delperm" hidden>Remove</button></div>
+ <label class="sw"><input type="checkbox" id="auto"><span id="autotext">Start with Windows and stay in the tray</span></label>
+ <label class="sw"><input type="checkbox" id="shareclip"><span>Share copied text during a session<br><small>Turn this off if you copy passwords or client details.</small></span></label>
+ <div class="row" style="margin-top:22px;flex-wrap:wrap"><button id="history">Who connected here</button><button id="folder">Received files</button><button id="admin">Restart as administrator</button></div>
+ <div class="end"><button class="main" type="button" data-close>Done</button></div></dialog>
+
+<div id="menu" popover><button id="mren">Rename</button><button id="mcopy">Copy ID</button><button id="mrem">Remove</button></div>
+
+<div id="view" hidden>
+ <div id="tools"><span class="dot" id="qdot"></span><span id="who"></span><span id="stat"></span>
+  <select id="disp" aria-label="Screen"></select>
+  <select id="qual" aria-label="Quality"><option value="balanced">Balanced</option><option value="sharp">Sharp text</option><option value="smooth">Smooth motion</option><option value="low">Slow internet</option></select>
+  <select id="keys" aria-label="Send keys"></select>
+  <button class="ico" id="snd" title="Sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4zM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
+  <button class="ico" id="clip" title="Shared clipboard" aria-label="Shared clipboard"><svg viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></button>
+  <button class="ico" id="send" title="Send a file" aria-label="Send a file"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg></button>
+  <button class="ico" id="full" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
+  <button id="end">Disconnect</button></div>
+ <video id="screen" autoplay playsinline tabindex="0"></video>
+</div>
+<div id="toast" role="status" hidden></div><input type="file" id="pick" multiple hidden>
+<script type="module" src="app.js"></script></body></html>
