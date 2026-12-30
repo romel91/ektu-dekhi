@@ -17,11 +17,11 @@ function connect() {
   const beat = setInterval(() => ws.readyState === 1 && ws.send('{"type":"HEARTBEAT"}'), 5000);
   ws.onmessage = async e => {
     let m; try { m = JSON.parse(e.data); } catch { return; }
-    if (m.type === 'OPEN') { online = true; retry = 1000; $('dot').className = 'on'; $('net').textContent = 'Ready'; }
+    if (m.type === 'OPEN') { online = true; retry = 1000; $('dot').className = 'dot on'; $('net').textContent = 'Ready to connect'; probe(); }
     else if (m.type === 'ID-TAKEN') { cfg.id = await api.newId(); permKey = ''; await freshPassword(); paint(); toast('Your ID was in use, so you have a new one. Set the fixed password again if you used one.'); }
     else onSignal(m).catch(err => { console.error(err); end('Connection setup failed.'); });
   };
-  ws.onclose = () => { clearInterval(beat); online = false; $('dot').className = ''; $('net').textContent = 'No connection to the network. Trying again...'; setTimeout(connect, retry); retry = Math.min(retry * 2, 30000); };
+  ws.onclose = () => { clearInterval(beat); online = false; $('dot').className = 'dot'; $('net').textContent = 'No connection to the network. Trying again...'; setTimeout(connect, retry); retry = Math.min(retry * 2, 30000); };
 }
 const signal = (x, type, payload) => ws.readyState === 1 && ws.send(JSON.stringify({ type, dst: x.peer, payload: { type: 'data', connectionId: x.sid, ...payload } })); // PeerJS message format, the broker enforces it
 
@@ -35,6 +35,7 @@ async function onSignal(m) {
     signal(x, 'ANSWER', { sdp: x.pc.localDescription.toJSON(), browser: 'Chrome' });
     return ready(x);
   }
+  if (m.type === 'EXPIRE') setLive(String(m.src).slice(PRE.length), false);
   if (!s || m.src !== s.peer) return;
   if (m.type === 'EXPIRE') { if (s.role === 'viewer' && !s.pc.remoteDescription) end('That PC is not online. Check the ID and that Ektu Dekhi is open there.'); return; }
   if (p.connectionId !== s.sid) return;
@@ -82,17 +83,18 @@ async function onAuth(x, m) {
       x.hostNonce = String(m.nonce); x.viewerNonce = Auth.nonce(); x.key = await x.keyReady;
       return tell(x, { t: 'auth', nonce: x.viewerNonce, proof: await Auth.prove(x.key, 'viewer', binding(x)) });
     }
-    if (m.t === 'no' && x.saved && m.why !== 'locked') { paintSaved(await api.forgetPc(x.id, true)); $('rid').value = spaced(x.id); $('rpw').focus(); return end('The saved password no longer works. Type the current fixed password.'); }
-    if (m.t === 'no') return end(m.why === 'locked' ? 'Too many wrong passwords. Wait a few minutes and try again.' : 'Wrong password.');
+    if (m.t === 'no' && x.saved && m.why !== 'locked') { paintSaved(await api.forgetPc(x.id, true)); end('The saved password no longer works.'); return ask(x.id, 'The saved password no longer works. Type the current one.'); }
+    if (m.t === 'no') { const locked = m.why === 'locked'; end(locked ? 'Too many wrong passwords. Wait a few minutes and try again.' : 'Wrong password.'); return locked ? undefined : ask(x.id, 'Wrong password. Check it and try again.'); }
     if (m.t !== 'ok' || !x.viewerNonce || !await Auth.check(x.key, 'host', binding(x), m.proof)) return end('Could not verify that PC, so the connection was stopped.');
     if (s !== x) return;
-    x.authed = true; $('rpw').value = ''; say('');
+    x.authed = true; $('rpw').value = ''; $('rid').value = ''; say('');
     fillDisplays(m.displays); $('who').textContent = `${String(m.name).slice(0, 40)} (${spaced(x.id)})`;
     $('home').hidden = true; $('view').hidden = false; $('screen').focus();
     x.hostMac = m.os === 'mac'; fillKeys(x.hostMac);
     x.move = x.pc.createDataChannel('move', { ordered: false, maxRetransmits: 0 }); // a lost pointer position must never hold up the next one
     await api.session('viewer'); showStats(x);
     if ($('keep').checked || x.saved) paintSaved(await api.savePc(x.id, String(m.name), m.fixed ? x.key : ''));
+    setLive(x.id, true); setTimeout(() => s === x && !x.pic && blur(x), 4000);
     return tell(x, { t: 'start', quality: $('qual').value, os: cfg.mac ? 'mac' : 'win' });
   }
   if (m.t !== 'auth' || x.tried) return;
@@ -112,8 +114,10 @@ async function onAuth(x, m) {
   if (s !== x) return;
   x.authed = true;
   await api.session('host', `${spaced(x.id)} is connected to this PC`);
-  $('hostwho').textContent = `${spaced(x.id)} is connected to this PC.`; $('hosting').hidden = false; $('form').hidden = true; say('');
+  $('hostwho').textContent = `${spaced(x.id)} is connected to this PC.`; $('hosting').hidden = false; $('form').hidden = true; $('ask').close(); say('');
+  const pic = cfg.wallpaper;
   tell(x, { t: 'ok', proof, name: cfg.name, os: cfg.mac ? 'mac' : 'win', fixed: key === permKey, displays: x.sources.map(d => ({ display: d.display, name: d.name })) });
+  if (pic) tell(x, { t: 'pic', pic });
 }
 
 async function onMsg(x, m) {
@@ -125,7 +129,7 @@ async function onMsg(x, m) {
     if (m.d.type === 'offer') { await x.pc.setLocalDescription(); tell(x, { t: 'sdp', d: x.pc.localDescription.toJSON() }); }
     return;
   }
-  if (x.role === 'viewer') { if (m.t === 'note') toast(String(m.text).slice(0, 200)); return; }
+  if (x.role === 'viewer') { if (m.t === 'pic') { x.pic = true; paintSaved(await api.editPc(x.id, { pic: m.pic })); } if (m.t === 'note') toast(String(m.text).slice(0, 200)); return; }
   if (['move', 'btn', 'wheel', 'key'].includes(m.t)) return onInput(x, m);
   if (m.t === 'release') return api.release();
   if (m.t === 'start' && !x.video) { x.viewerMac = m.os === 'mac'; await checkControl(); if (!cfg.control) tell(x, { t: 'note', text: `View only: ${cfg.mac ? 'that Mac has not allowed' : 'Windows on that PC blocks'} mouse and keyboard control.` }); x.quality = m.quality; return share(x, x.sources[0]); }
@@ -175,7 +179,7 @@ async function logHost(x) {
 }
 async function tune(x) {
   if (!x.video) return;
-  const q = { sharp: ['detail', 8e6, 30, 1], smooth: ['motion', 6e6, 60, 1], low: ['motion', 7e5, 15, 1.5] }[x.quality] || ['motion', 3.5e6, 30, 1]; // the default must leave room on a 10 Mbps line
+  const q = { sharp: ['detail', 8e6, 30, 1], smooth: ['motion', 6e6, 60, 1], low: ['motion', 7e5, 15, 1.5] }[x.quality] || ['motion', 3.5e6, 60, 1]; // the default must leave room on a 10 Mbps line
   x.video.track.contentHint = q[0];
   const p = x.video.getParameters();
   if (!p.encodings?.length) return;
@@ -190,7 +194,7 @@ function end(why) {
   x.video?.track?.stop(); x.audio?.track?.stop();
   x.pc.close(); api.session(null);
   if (document.fullscreenElement) document.exitFullscreen();
-  $('screen').srcObject = null; $('view').hidden = true; $('home').hidden = false; $('hosting').hidden = true; $('form').hidden = false; $('go').disabled = false;
+  $('screen').srcObject = null; $('view').hidden = true; $('home').hidden = false; $('hosting').hidden = true; $('form').hidden = false; $('go').textContent = 'Connect';
   clearInterval(statTimer);
   if (x.role === 'viewer') say(why || '', !!why); else if (x.authed) { say(why || 'Session ended.'); freshPassword(); }
 }
@@ -273,39 +277,88 @@ v.onblur = () => viewing() && tell(s, { t: 'release' });
 // ---------- buttons ----------
 const freshPassword = async () => { const p = await api.password(); $('mypw').textContent = p; sessionKey = Auth.deriveKey(p, cfg.id); };
 const paint = () => { $('myid').textContent = spaced(cfg.id); $('delperm').hidden = !permKey; $('perm').placeholder = permKey ? 'Saved. Type to change it' : 'At least 10 characters'; };
-let ready_ = {}; // ids that connect with one click
+let saved = [], menuFor = null;
+const live = {}; // id -> true/false once known
+const svg = n => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#i-' + n); e.append(u); return e; };
+const el = (tag, text, cls) => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; return n; };
+const setPic = (n, pic) => { n.style.backgroundImage = pic ? `url("${pic}")` : ''; n.replaceChildren(...(pic ? [] : [svg('pc')])); };
+const digits = t => /^[\d\s-]*$/.test(t) ? t.replace(/\D/g, '') : '';
 function paintSaved(pcs) {
-  ready_ = Object.fromEntries(pcs.filter(p => p.ready).map(p => [p.id, true]));
-  $('savedbox').hidden = !pcs.length;
-  const el = (tag, text, cls) => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; return n; };
-  $('saved').replaceChildren(...pcs.map(p => {
-    const li = el('li', ''), go = el('button', '', 'pc'), x = el('button', 'Remove', 'x');
-    go.append(el('b', p.name || 'PC'), el('span', spaced(p.id)), el('i', p.ready ? 'Connect' : 'Needs password'));
-    go.onclick = () => { if (p.ready) return dial(p.id, api.pcKey(p.id), true); $('rid').value = spaced(p.id); $('rpw').focus(); say('Type the password. Use a fixed password on that PC to connect with one click.'); };
-    x.onclick = async () => paintSaved(await api.forgetPc(p.id));
-    li.append(go, x); return li;
+  saved = pcs;
+  const raw = $('rid').value.trim().toLowerCase(), n = digits(raw);
+  const show = pcs.filter(p => !raw || p.name.toLowerCase().includes(raw) || (n && p.id.includes(n))).sort((a, b) => b.fav - a.fav);
+  $('savedbox').hidden = !show.length; $('none').hidden = !!pcs.length;
+  $('saved').replaceChildren(...show.map(p => {
+    const li = el('li', ''), go = el('button', '', 'pc'), pic = el('div', '', 'scr'), st = el('span', '', 'st'), fav = el('button', '', 'ico fav'), more = el('button', '', 'ico more'), name = p.name || 'Computer';
+    li.dataset.id = p.id; li.dataset.ready = p.ready; setPic(pic, p.pic); pic.dataset.go = p.ready ? 'Connect' : 'Connect with password';
+    const on = live[p.id];
+    st.append(el('span', '', 'dot ' + (on ? 'on' : 'off')), el('span', spaced(p.id))); st.title = on ? 'Online' : on === false ? 'Offline' : 'Checking...';
+    go.append(pic, el('b', name), st); go.setAttribute('aria-label', `Connect to ${name}, ${st.title}`);
+    go.onclick = () => p.ready ? dial(p.id, api.pcKey(p.id), true) : ask(p.id);
+    fav.append(svg('star')); fav.title = p.fav ? 'Remove from favorites' : 'Add to favorites'; fav.setAttribute('aria-label', fav.title); fav.setAttribute('aria-pressed', p.fav);
+    fav.onclick = async () => paintSaved(await api.editPc(p.id, { fav: !p.fav }));
+    more.append(svg('more')); more.title = 'More'; more.setAttribute('aria-label', `More for ${name}`);
+    const menu = (x, y) => { menuFor = p; const m = $('menu'); m.showPopover(); m.style.left = Math.min(x, innerWidth - m.offsetWidth - 8) + 'px'; m.style.top = Math.min(y, innerHeight - m.offsetHeight - 8) + 'px'; };
+    more.onclick = () => { const r = more.getBoundingClientRect(); menu(r.left, r.bottom + 4); };
+    li.oncontextmenu = e => { e.preventDefault(); menu(e.clientX, e.clientY); };
+    li.append(go, fav, more); return li;
   }));
+}
+// The broker answers EXPIRE for a message to a PC that is not there, and nothing if it is. Hosts ignore this message.
+let dead = new Set();
+function setLive(id, on) { if (!on) dead.add(id); if (live[id] === on) return; live[id] = on; if (saved.some(p => p.id === id)) paintSaved(saved); }
+let round = 0;
+function probe() {
+  if (!online || s || document.hidden) return;
+  const n = ++round; dead = new Set();
+  for (const { id } of saved) ws.send(JSON.stringify({ type: 'CANDIDATE', dst: PRE + id, payload: { type: 'data', connectionId: 'dc_probe', candidate: { candidate: '', sdpMid: '0', sdpMLineIndex: 0 } } }));
+  setTimeout(() => { if (n === round && online) saved.forEach(p => dead.has(p.id) || setLive(p.id, true)); }, 3000);
+}
+// No wallpaper from the other side (Mac or an older version): keep a few blurred colours of its screen, nothing readable.
+async function blur(x) {
+  if (!v.videoWidth) return;
+  const c = document.createElement('canvas'); c.width = 16; c.height = 9; c.getContext('2d').drawImage(v, 0, 0, 16, 9);
+  const o = document.createElement('canvas'); o.width = 320; o.height = 180; const g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, 320, 180);
+  const pcs = await api.editPc(x.id, { pic: o.toDataURL('image/jpeg', .8) }); paintSaved(pcs);
+}
+function ask(id, err) {
+  const p = saved.find(q => q.id === id);
+  $('ask').dataset.id = id; $('askwho').textContent = `Connect to ${p?.name || spaced(id)}`; $('askerr').textContent = err || ''; $('rpw').value = '';
+  if (!$('ask').open) $('ask').showModal(); $('rpw').focus();
 }
 const fillKeys = m => $('keys').replaceChildren(new Option('Send keys', ''), ...(m
   ? [['Spotlight', 'MetaLeft+Space'], ['Switch app', 'MetaLeft+Tab'], ['Mission Control', 'ControlLeft+ArrowUp'], ['Force quit', 'MetaLeft+AltLeft+Escape'], ['Lock Mac', 'ControlLeft+MetaLeft+KeyQ']]
   : [['Task Manager', 'ControlLeft+ShiftLeft+Escape'], ['Windows key', 'MetaLeft'], ['Alt + Tab', 'AltLeft+Tab'], ['Alt + F4', 'AltLeft+F4'], ['Lock PC', 'MetaLeft+KeyL'], ['Win + R', 'MetaLeft+KeyR']]).map(o => new Option(...o)));
 const fillDisplays = ds => { $('disp').replaceChildren(...(Array.isArray(ds) ? ds : []).map(d => new Option(d.name, d.display))); $('disp').hidden = $('disp').options.length < 2; };
 
-$('form').onsubmit = async e => {
+$('form').onsubmit = e => {
   e.preventDefault();
-  const id = $('rid').value.replace(/\D/g, ''), pw = $('rpw').value.trim();
-  if (!pw && ready_[id]) return dial(id, api.pcKey(id), true);
-  if (id.length !== 9) return say('The ID has 9 digits.', true);
-  if (id === cfg.id) return say('That is the ID of this PC.', true);
-  if (!pw) return say('Enter the password shown on the other PC.', true);
-  dial(id, Auth.deriveKey(pw, id), false);
+  if (s) return s.role === 'viewer' && end('Cancelled.');
+  const raw = $('rid').value.trim(), named = saved.filter(p => raw && p.name.toLowerCase().includes(raw.toLowerCase())), id = named.length === 1 ? named[0].id : digits(raw);
+  if (id.length !== 9) return say('Type the 9-digit ID shown on the other computer.', true);
+  if (id === cfg.id) return say('That is the ID of this computer.', true);
+  if (saved.find(p => p.id === id)?.ready) return dial(id, api.pcKey(id), true);
+  say(''); ask(id);
 };
-async function dial(id, keyReady, saved) {
+$('rid').oninput = () => paintSaved(saved);
+$('pwform').onsubmit = e => {
+  e.preventDefault();
+  const id = $('ask').dataset.id, pw = $('rpw').value.trim();
+  if (!pw) { $('askerr').textContent = 'Type the password first.'; return; }
+  $('ask').close(); dial(id, Auth.deriveKey(pw, id), false);
+};
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+$('opts').onclick = () => $('settings').showModal();
+$('mren').onclick = () => { $('menu').hidePopover(); $('nick').value = menuFor.name; $('ren').showModal(); $('nick').select(); };
+$('renform').onsubmit = async e => { e.preventDefault(); $('ren').close(); paintSaved(await api.editPc(menuFor.id, { nick: $('nick').value })); };
+$('mcopy').onclick = () => { $('menu').hidePopover(); api.clipWrite(spaced(menuFor.id)); toast('ID copied'); };
+$('mrem').onclick = async () => { $('menu').hidePopover(); paintSaved(await api.forgetPc(menuFor.id)); toast(`Removed ${menuFor.name || 'computer'}`); };
+async function dial(id, keyReady, oneClick) {
   if (!online) return say('This PC is not connected to the network yet.', true);
   if (s) return;
-  $('go').disabled = true; say(`Connecting to ${spaced(id)}...`);
+  $('go').textContent = 'Cancel'; say(`Connecting to ${saved.find(p => p.id === id)?.name || spaced(id)}...`);
   const x = open('viewer', PRE + id, Auth.nonce());
-  x.keyReady = keyReady; x.saved = saved;
+  x.keyReady = keyReady; x.saved = oneClick;
   control(x, x.pc.createDataChannel('ctl'));
   try { await x.pc.setLocalDescription(); signal(x, 'OFFER', { sdp: x.pc.localDescription.toJSON(), label: 'ctl', reliable: true, serialization: 'json', browser: 'Chrome', metadata: null }); } catch (err) { console.error(err); end('Connection setup failed.'); }
 }
@@ -338,11 +391,14 @@ async function checkControl() {
   if (!cfg.control) $('allow').checked = false; else if (was === false) $('allow').checked = true;
 }
 function showStats(x) {
-  let f = 0, t = 0, n = 0;
+  let f = 0, t = 0, n = 0, p = 0, k = 0;
   statTimer = setInterval(async () => {
     const all = [...(await x.pc.getStats()).values()], vid = all.find(r => r.type === 'inbound-rtp' && r.kind === 'video'), pair = all.find(r => r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded');
     if (s !== x || !vid) return;
     $('stat').textContent = t ? `${Math.round((vid.framesDecoded - f) / (vid.timestamp - t) * 1000)} fps, ${Math.round((pair?.currentRoundTripTime || 0) * 1000)} ms network, ${((vid.bytesReceived - n) * 8 / (vid.timestamp - t) / 1000).toFixed(1)} Mbps` : '';
+    const ms = (pair?.currentRoundTripTime || 0) * 1000, lost = vid.packetsLost - p, seen = vid.packetsReceived - k, bad = seen > 0 ? lost / (lost + seen) : 0;
+    $('qdot').className = 'dot ' + (ms > 200 || bad > .05 ? 'poor' : ms > 90 || bad > .015 ? '' : 'on'); $('qdot').title = ms > 200 || bad > .05 ? 'Poor connection: try Slow internet' : ms > 90 || bad > .015 ? 'Fair connection' : 'Good connection';
+    p = vid.packetsLost; k = vid.packetsReceived;
     f = vid.framesDecoded; t = vid.timestamp; n = vid.bytesReceived;
   }, 2000);
 }
@@ -351,5 +407,5 @@ function showStats(x) {
   $('auto').checked = cfg.autoStart; $('admin').hidden = cfg.admin;
   if (cfg.mac) { $('autotext').textContent = 'Open at login and stay in the menu bar'; $('why').textContent = 'Not allowed yet: click "Allow access on this Mac" below, or others can only view your screen.'; }
   await checkControl(); window.onfocus = checkControl;
-  await freshPassword(); paint(); paintSaved(cfg.saved); connect();
+  await freshPassword(); paint(); setPic($('mypic'), cfg.wallpaper); $('myname').textContent = cfg.name; paintSaved(cfg.saved); connect(); setInterval(probe, 60000);
 })();

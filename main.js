@@ -1,7 +1,9 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, desktopCapturer, screen, clipboard, safeStorage, powerSaveBlocker, shell, systemPreferences, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, desktopCapturer, screen, clipboard, safeStorage, powerSaveBlocker, shell, systemPreferences, nativeImage, nativeTheme } = require('electron');
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), { spawn } = require('child_process');
 const mac = process.platform === 'darwin', input = require(mac ? './input-mac' : './input');
 
+// Show every frame the moment it is decoded instead of smoothing playback like a film.
+app.commandLine.appendSwitch('force-fieldtrials', 'WebRTC-ForcePlayoutDelay/min_ms:0,max_ms:0/');
 if (!app.requestSingleInstanceLock()) app.quit(); else start();
 
 function start() {
@@ -30,7 +32,7 @@ function start() {
     // macOS needs the menu for Cmd+C, Cmd+V and Cmd+Q; Windows does not.
     Menu.setApplicationMenu(mac ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
     const prefs = { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' };
-    win = new BrowserWindow({ width: 980, height: 660, minWidth: 760, minHeight: 560, icon, backgroundColor: '#f4f5f2',
+    win = new BrowserWindow({ width: 1080, height: 720, minWidth: 820, minHeight: 580, icon, backgroundColor: nativeTheme.shouldUseDarkColors ? '#17211e' : '#e9efed',
       show: !process.argv.includes('--hidden') && !(mac && app.getLoginItemSettings().wasOpenedAtLogin), webPreferences: prefs });
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('will-navigate', e => e.preventDefault());
@@ -51,13 +53,21 @@ function start() {
   });
 
   const pcs = () => cfg.saved || (cfg.recents || []).map(id => ({ id, name: '' }));
-  const list = () => pcs().map(p => ({ id: p.id, name: p.name, ready: !!p.key }));
+  const list = () => pcs().map(p => ({ id: p.id, name: p.nick || p.name, fav: !!p.fav, pic: p.pic, ready: !!p.key }));
+  // Small copy of this PC's wallpaper, shown on the saved tile of whoever connects. Mac keeps it in a private format, so none there.
+  const wallpaper = () => {
+    if (mac) return '';
+    try {
+      const i = nativeImage.createFromBuffer(fs.readFileSync(path.join(app.getPath('appData'), 'Microsoft/Windows/Themes/TranscodedWallpaper')));
+      return i.isEmpty() ? '' : 'data:image/jpeg;base64,' + i.resize({ width: 480 }).toJPEG(75).toString('base64');
+    } catch { return ''; }
+  };
   const on = (name, fn) => ipcMain.handle(name, (e, ...a) => fn(...a));
   on('config', () => {
     let permKey = '';
     try { if (cfg.permKey) permKey = safeStorage.decryptString(Buffer.from(cfg.permKey, 'base64')); } catch {}
     return { id: cfg.id, token: cfg.token, permKey, saved: list(), mac, signal: cfg.signal, iceServers: cfg.iceServers,
-      autoStart: autoStart(), admin: input.isAdmin(), control: input.available, name: require('os').hostname() };
+      autoStart: autoStart(), admin: input.isAdmin(), control: input.available, name: require('os').hostname().replace(/\.local$/, ''), wallpaper: wallpaper() };
   });
   on('new-id', () => { cfg.id = newId(); delete cfg.permKey; save(); return cfg.id; });
   on('password', () => Array.from({ length: 10 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[crypto.randomInt(31)]).join(''));
@@ -65,11 +75,18 @@ function start() {
   // Saved PCs keep the derived key encrypted by the system, never the password itself.
   on('save-pc', (id, name, key) => {
     const old = pcs().find(p => p.id === id);
-    const pc = { id: String(id), name: String(name).slice(0, 40), key: key ? safeStorage.encryptString(String(key)).toString('base64') : old?.key };
+    const pc = { ...old, id: String(id), name: String(name).slice(0, 40), key: key ? safeStorage.encryptString(String(key)).toString('base64') : old?.key };
     cfg.saved = [pc, ...pcs().filter(p => p.id !== id)].slice(0, 30); save(); return list();
   });
   on('pc-key', id => { try { return safeStorage.decryptString(Buffer.from(pcs().find(p => p.id === id).key, 'base64')); } catch { return ''; } });
-  on('forget-pc', (id, keyOnly) => { cfg.saved = keyOnly ? pcs().map(p => p.id === id ? { id: p.id, name: p.name } : p) : pcs().filter(p => p.id !== id); save(); return list(); });
+  on('edit-pc', (id, e) => {
+    const p = pcs().find(v => v.id === id); if (!p) return list();
+    if ('fav' in e) p.fav = !!e.fav;
+    if ('nick' in e) p.nick = String(e.nick).trim().slice(0, 40);
+    if (typeof e.pic === 'string' && e.pic.length < 150000 && /^data:image\/jpeg;base64,[\w+/=]+$/.test(e.pic)) p.pic = e.pic; // comes from the other PC
+    cfg.saved = pcs(); save(); return list();
+  });
+  on('forget-pc', (id, keyOnly) => { cfg.saved = keyOnly ? pcs().map(p => p.id === id ? { ...p, key: undefined } : p) : pcs().filter(p => p.id !== id); save(); return list(); });
   on('log', line => {
     const f = path.join(app.getPath('userData'), 'session.log');
     try { if (fs.statSync(f).size > 500000) fs.renameSync(f, f + '.old'); } catch {}

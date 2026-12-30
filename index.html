@@ -1,70 +1,121 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Ektu Dekhi</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src wss: ws:; media-src blob: mediastream:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src wss: ws:; media-src blob: mediastream:; img-src data:">
 <style>
-:root{--ink:#1c2622;--mute:#5d6a64;--line:#d5dad5;--green:#17604f;--bg:#f4f5f2}
+:root{color-scheme:light dark;--ink:#14211d;--mute:#566660;--line:#d2dcd8;--bg:#e9efed;--card:#fff;--field:#fff;--green:#17604f;--green2:#114a3d;--on:#1f9d68;--bad:#a92f20;--bezel:#14211d}
+@media (prefers-color-scheme:dark){:root{--ink:#e7efec;--mute:#9dafa8;--line:#33433d;--bg:#17211e;--card:#1f2c28;--field:#17211e;--green:#23806a;--green2:#2b967d;--on:#3cc48a;--bad:#f0897a;--bezel:#070b0a}}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;height:100vh;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+body{margin:0;height:100vh;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",-apple-system,sans-serif;display:flex;flex-direction:column;overflow:hidden;user-select:none}
 button,input,select{font:inherit;color:inherit}
-button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:5px;padding:8px 13px}
-button:hover{border-color:#9aa69f}button:disabled{opacity:.55;cursor:default}
-:focus-visible{outline:2px solid var(--green);outline-offset:2px}
-.main{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}.main:hover{background:#114a3d}
-.ico{padding:7px;line-height:0}svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#home{flex:1;display:grid;grid-template-columns:1fr 1fr;min-height:0}
-section{padding:34px 38px;overflow:auto}section+section{background:#fff;border-left:1px solid var(--line)}
-h1{font-size:19px;margin:0 0 4px;font-weight:600}p{margin:0;color:var(--mute)}
-label{display:block;font-weight:600;font-size:13px;margin:22px 0 6px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:8px 13px}
+button:hover{border-color:var(--mute)}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--on);outline-offset:2px}
+.main{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}.main:hover{background:var(--green2);border-color:var(--green2)}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.ico{padding:8px;border-color:transparent;background:none}.ico:hover{background:var(--line);border-color:transparent}
+h1,h2{font-weight:600;margin:0}p{margin:0;color:var(--mute)}small{color:var(--mute);font-size:12.5px}
+input[type=text],input[type=password]{width:100%;border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--field)}
 .row{display:flex;gap:8px;align-items:center}
-.val{font:600 27px Consolas,monospace;letter-spacing:.5px;flex:1;user-select:text}
-input[type=text],input[type=password]{width:100%;border:1px solid #b9c2bc;border-radius:5px;padding:10px 12px;background:#fff}
-#rid{font:600 21px Consolas,monospace}
-.opt{display:flex;gap:9px;align-items:flex-start;font-weight:400;font-size:14px;margin:12px 0 0}.opt input{margin:4px 0 0;accent-color:var(--green)}
-.set{border-top:1px solid var(--line);margin-top:26px;padding-top:8px}
-#go{width:100%;margin-top:22px;padding:12px}
-#msg{min-height:42px;margin-top:14px}#msg.bad{color:#a92f20}
-footer{border-top:1px solid var(--line);background:#fff;padding:9px 16px;font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center}
-#dot{width:9px;height:9px;border-radius:50%;background:#c0912c}#dot.on{background:#2c9a63}
-#saved{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}#saved li{display:flex;border-bottom:1px solid var(--line)}
-#saved button{border:0;border-radius:0;background:none}#saved .pc{flex:1;text-align:left;padding:10px 4px;display:flex;gap:12px;align-items:baseline}#saved .pc:hover b{color:var(--green)}#saved .pc span{color:var(--mute);font:13px Consolas,monospace}#saved .pc i{margin-left:auto;font-style:normal;font-size:13px;color:var(--mute)}#saved .x{color:var(--mute)}#saved .x:hover{color:#a92f20}
-#stat{color:var(--mute);font-size:13px;margin-right:auto;white-space:nowrap}
-#view{flex:1;display:flex;flex-direction:column;min-height:0;background:#101513;position:relative}
-#tools{display:flex;gap:7px;align-items:center;padding:7px 10px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
-#tools select{border:1px solid var(--line);border-radius:5px;padding:7px;background:#fff}#who{font-weight:600}
-#tools .off{color:#a5aea9}#end{color:#a92f20}
+/* a computer is always drawn as a screen showing its own wallpaper */
+.scr{position:relative;aspect-ratio:16/9;border:5px solid var(--bezel);border-radius:9px;overflow:hidden;background:var(--green) center/cover;display:grid;place-items:center;color:#ffffffb0}
+.scr svg{width:34px;height:34px;stroke-width:1.5}
+
+#home{flex:1;display:grid;grid-template:auto 1fr/300px 1fr;min-height:0}
+#top{grid-column:2;padding:20px 28px 0;display:flex;gap:10px;align-items:flex-start}
+#form{flex:1;display:flex;border:1px solid var(--line);border-radius:9px;background:var(--card);padding:5px}
+#form:focus-within{border-color:var(--on)}
+#form input{border:0;background:none;outline:0;font-size:17px;padding:8px 12px;min-width:0}#form button{padding:8px 26px}
+#hosting{flex:1;display:flex;gap:8px;align-items:center;background:var(--green);color:#fff;border-radius:9px;padding:9px 9px 9px 16px}#hosting p{flex:1;color:#fff}#hosting button{background:none;border-color:#ffffff66}#hosting button:hover{border-color:#fff}
+#me{grid-row:1/3;grid-column:1;background:var(--card);border-right:1px solid var(--line);padding:24px 22px;overflow:auto;display:flex;flex-direction:column}
+#me h1{font-size:15px;margin:12px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k{color:var(--mute);font-size:13px;margin-top:18px}
+.val{font-size:26px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums;flex:1;user-select:text}#mypw{font-size:19px;letter-spacing:.02em}
+#myid{flex:none}#copy{margin-top:18px;width:100%}
+.sw{display:flex;gap:11px;align-items:flex-start;cursor:pointer;margin-top:20px}
+.sw input{appearance:none;flex:none;width:36px;height:20px;margin:1px 0 0;border-radius:10px;background:var(--mute);position:relative;cursor:pointer;transition:background .15s}
+.sw input::after{content:"";position:absolute;inset:3px auto 3px 3px;width:14px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw input:checked{background:var(--green)}.sw input:checked::after{transform:translateX(16px)}.sw input:disabled{opacity:.4}
+.net{margin-top:auto;padding-top:20px;display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute)}
+.dot{flex:none;width:9px;height:9px;border-radius:50%;background:#c0912c}.dot.on{background:var(--on)}.dot.off{background:#94a19c}.dot.poor{background:#d0503f}
+
+#list{grid-column:2;padding:10px 28px 28px;overflow:auto}
+#msg{min-height:21px;margin-bottom:10px}#msg.bad{color:var(--bad)}
+#list h2{font-size:18px;margin-bottom:14px}
+#saved{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:22px 18px}
+#saved li{position:relative;min-width:0}
+#saved .pc{width:100%;padding:0;border:0;background:none;text-align:left;border-radius:9px}
+#saved .scr::after{content:attr(data-go);position:absolute;inset:0;display:grid;place-items:center;background:#0d1f1ab8;color:#fff;font-weight:600;opacity:0;transition:opacity .12s}
+#saved .pc:hover .scr::after,#saved .pc:focus-visible .scr::after{opacity:1}
+#saved b{display:block;font-weight:600;margin:9px 40px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#saved .st{display:flex;gap:7px;align-items:center;margin:1px 0 0 2px;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+#saved .more{position:absolute;right:0;bottom:6px}
+#saved .fav{position:absolute;top:11px;right:11px;padding:6px;color:#fff;background:#0d1f1a99;opacity:0}
+#saved li:hover .fav,#saved .fav:focus-visible,#saved .fav[aria-pressed=true]{opacity:1}#saved .fav[aria-pressed=true] svg{fill:#ffd166;stroke:#ffd166}
+#none{max-width:420px;padding:26px 0}#none b{display:block;color:var(--ink);font-size:16px;margin-bottom:5px}
+
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:24px;width:410px;max-height:90vh}dialog::backdrop{background:#0d1f1a80}
+dialog h2{font-size:18px;margin-bottom:4px}dialog .end{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}
+dialog label.f{display:block;font-weight:600;margin:20px 0 6px}.err{color:var(--bad);margin-top:8px}
+#menu{position:fixed;inset:auto;margin:0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);padding:5px;box-shadow:0 8px 24px #0003}
+#menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 26px 7px 11px}#menu button:hover{background:var(--bg)}#mrem{color:var(--bad)}
+
+#view{flex:1;display:flex;flex-direction:column;min-height:0;background:#0b100e;position:relative}
+#tools{display:flex;gap:4px;align-items:center;padding:6px 10px 6px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+#tools select{border:1px solid var(--line);border-radius:6px;padding:7px;background:var(--card);margin-right:4px}
+#who{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 10px 0 5px}#stat{color:var(--mute);font-size:13px;margin-right:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+#tools .off{opacity:.4}#end{color:var(--bad);margin-left:6px;white-space:nowrap}
 #screen{flex:1;width:100%;min-height:0;object-fit:contain;outline:0;cursor:none /* the other PC's pointer is part of the video, so show only that one */}
-#view:fullscreen #tools{position:absolute;z-index:2;top:0;left:50%;transform:translate(-50%,calc(-100% + 5px));border-radius:0 0 7px 7px;flex-wrap:nowrap}
+#view:fullscreen #tools{position:absolute;z-index:2;top:0;left:50%;transform:translate(-50%,calc(-100% + 5px));border-radius:0 0 9px 9px}
 #view:fullscreen #tools:hover,#view:fullscreen #tools:focus-within{transform:translate(-50%,0)}
-#toast{position:fixed;bottom:50px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 15px;border-radius:5px;z-index:9;max-width:80%}
+#toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:#14211d;color:#fff;padding:10px 16px;border-radius:7px;z-index:9;max-width:80%}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
+<svg hidden><symbol id="i-pc" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol></svg>
 <div id="home">
- <section>
-  <h1>This PC</h1><p>Give these to the person who should connect here.</p>
-  <label>Your ID</label><div class="row"><span class="val" id="myid"></span><button id="copy">Copy both</button></div>
-  <label>One-time password</label><div class="row"><span class="val" id="mypw"></span><button class="ico" id="fresh" title="New password" aria-label="New password"><svg viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button></div>
-  <div class="set">
-   <label class="opt"><input type="checkbox" id="allow" checked><span>Let the other person use my mouse and keyboard<br><small id="why" hidden>Not available: Smart App Control in Windows blocks this on your PC, so others can only view your screen.</small></span></label>
-   <label class="opt"><input type="checkbox" id="auto"><span id="autotext">Start with Windows and stay in the tray</span></label>
-   <label for="perm">Fixed password for unattended access</label>
-   <div class="row"><input type="password" id="perm" placeholder="At least 10 characters"><button id="setperm">Save</button><button id="delperm" hidden>Remove</button></div>
-   <div class="row" style="margin-top:16px"><button id="access" hidden>Allow access on this Mac</button><button id="admin">Restart as administrator</button><button id="folder">Received files</button></div>
-  </div>
- </section>
- <section>
-  <h1>Connect to another PC</h1><p>Ektu Dekhi must be open on that PC.</p>
-  <form id="form">
-   <label for="rid">ID</label><input type="text" id="rid" inputmode="numeric" autocomplete="off" placeholder="000 000 000">
-   <label for="rpw">Password</label><input type="password" id="rpw" autocomplete="off">
-   <label class="opt"><input type="checkbox" id="keep" checked><span>Save this PC, so one click connects next time<br><small>Works when that PC has a fixed password.</small></span></label>
-   <button class="main" id="go">Connect</button>
-  </form>
-  <p id="msg" role="status"></p>
-  <div id="savedbox" hidden><label>Saved PCs</label><ul id="saved"></ul></div>
-  <div id="hosting" hidden><p id="hostwho"></p><div class="row" style="margin-top:12px"><button id="hsend">Send a file</button><button id="hend">Disconnect</button></div></div>
- </section>
+ <aside id="me">
+  <div class="scr" id="mypic"><svg><use href="#i-pc"/></svg></div>
+  <h1 id="myname"></h1>
+  <div class="k">Your ID</div><span class="val" id="myid"></span>
+  <div class="k">One-time password</div><div class="row"><span class="val" id="mypw"></span><button class="ico" id="fresh" title="New password" aria-label="New password"><svg viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button></div>
+  <button id="copy">Copy ID and password</button>
+  <label class="sw"><input type="checkbox" id="allow" checked><span>Allow mouse and keyboard<br><small id="why" hidden>Not available: Smart App Control in Windows blocks this on your PC, so others can only view your screen.</small></span></label>
+  <button id="access" style="margin-top:12px" hidden>Allow access on this Mac</button>
+  <div class="net"><span class="dot" id="dot"></span><span id="net">Connecting to the network...</span></div>
+ </aside>
+ <div id="top">
+  <form id="form"><input type="text" id="rid" aria-label="ID or name of the other computer" autocomplete="off" spellcheck="false" placeholder="ID or computer name"><button class="main" id="go">Connect</button></form>
+  <div id="hosting" hidden><p id="hostwho"></p><button id="hsend">Send a file</button><button id="hend">Disconnect</button></div>
+  <button class="ico" id="opts" title="Settings" aria-label="Settings" style="margin-top:8px"><svg><use href="#i-gear"/></svg></button>
+ </div>
+ <main id="list"><p id="msg" role="status"></p>
+  <div id="savedbox"><h2>Your computers</h2><ul id="saved"></ul></div>
+  <p id="none"><b>No computers saved yet</b>Open Ektu Dekhi on the other computer and type its ID above. After you connect once, it stays here with its wallpaper.</p>
+ </main>
 </div>
+
+<dialog id="ask"><form id="pwform">
+ <h2 id="askwho"></h2><p>Type the password shown on that computer.</p>
+ <label class="f" for="rpw">Password</label><input type="password" id="rpw" autocomplete="off"><p class="err" id="askerr" role="alert"></p>
+ <label class="sw"><input type="checkbox" id="keep" checked><span>Save this computer<br><small>With a fixed password, it connects in one click next time.</small></span></label>
+ <div class="end"><button type="button" data-close>Cancel</button><button class="main">Connect</button></div></form></dialog>
+
+<dialog id="ren"><form id="renform"><h2>Rename computer</h2><label class="f" for="nick">Name</label><input type="text" id="nick" maxlength="40" autocomplete="off">
+ <div class="end"><button type="button" data-close>Cancel</button><button class="main">Save</button></div></form></dialog>
+
+<dialog id="settings"><h2>Settings</h2>
+ <label class="f" for="perm">Fixed password</label><p style="margin-bottom:8px">Lets you connect to this computer in one click, even when nobody is here.</p>
+ <div class="row"><input type="password" id="perm" placeholder="At least 10 characters"><button id="setperm">Save</button><button id="delperm" hidden>Remove</button></div>
+ <label class="sw"><input type="checkbox" id="auto"><span id="autotext">Start with Windows and stay in the tray</span></label>
+ <div class="row" style="margin-top:22px;flex-wrap:wrap"><button id="folder">Received files</button><button id="admin">Restart as administrator</button></div>
+ <div class="end"><button class="main" type="button" data-close>Done</button></div></dialog>
+
+<div id="menu" popover><button id="mren">Rename</button><button id="mcopy">Copy ID</button><button id="mrem">Remove</button></div>
+
 <div id="view" hidden>
- <div id="tools"><span id="who"></span><span id="stat"></span>
+ <div id="tools"><span class="dot" id="qdot"></span><span id="who"></span><span id="stat"></span>
   <select id="disp" aria-label="Screen"></select>
   <select id="qual" aria-label="Quality"><option value="balanced">Balanced</option><option value="sharp">Sharp text</option><option value="smooth">Smooth motion</option><option value="low">Slow internet</option></select>
   <select id="keys" aria-label="Send keys"></select>
@@ -75,6 +126,5 @@ footer{border-top:1px solid var(--line);background:#fff;padding:9px 16px;font-si
   <button id="end">Disconnect</button></div>
  <video id="screen" autoplay playsinline tabindex="0"></video>
 </div>
-<footer><span id="dot"></span><span id="net">Connecting to the network...</span></footer>
 <div id="toast" role="status" hidden></div><input type="file" id="pick" multiple hidden>
 <script src="auth.js"></script><script src="renderer.js"></script></body></html>

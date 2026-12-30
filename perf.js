@@ -8,7 +8,7 @@ const exe = process.argv[2] || require('electron'), pre = process.argv[2] ? [] :
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-')), procs = [];
 async function launch(port) {
-  procs.push(spawn(exe, [...pre, `--user-data-dir=${path.join(tmp, '' + port)}`, `--remote-debugging-port=${port}`], { stdio: 'inherit' }));
+  procs.push(spawn(exe, [...pre, ...(process.env.X ? process.env.X.split(" ") : []), `--user-data-dir=${path.join(tmp, '' + port)}`, `--remote-debugging-port=${port}`], { stdio: 'inherit' }));
   let t; for (let i = 0; i < 60 && !t; i++) { await sleep(500); try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.url.endsWith('index.html')); } catch {} }
   return attach(port, t);
 }
@@ -29,7 +29,7 @@ async function attach(port, t) {
   const [h, w] = await Promise.all([launch(9361), launch(9362)]);
   await h.until('online', 'h'); await w.until('online', 'w');
   const id = await h.ev('cfg.id'), pw = await h.ev(`$('mypw').textContent`);
-  await w.ev(`$('screen').muted=true;$('rid').value='${id}';$('rpw').value='${pw}';$('form').requestSubmit()`);
+  await w.ev(`$('screen').muted=true;$('rid').value='${id}';$('form').requestSubmit();$('rpw').value='${pw}';$('pwform').requestSubmit()`);
   await w.until(`$('screen').videoWidth>0`, 'video'); if (process.env.Q) await w.ev(`tell(s,{t:'quality',q:'${process.env.Q}'})`); if (process.env.PRE) await h.ev(process.env.PRE);
   console.log('delay setup: video track', await h.ev(`JSON.stringify(s.video.track.getSettings())`)); 
   for (const x of [h, w]) await x.ev(`{const e=end;end=y=>{console.error('ENDED',y,s?.pc.connectionState,new Error().stack);return e(y)}};1`);
