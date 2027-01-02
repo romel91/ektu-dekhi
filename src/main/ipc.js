@@ -1,9 +1,18 @@
 // Everything the windows may ask the main process to do. The matching list is in src/preload.js.
-const { ipcMain, desktopCapturer, powerSaveBlocker, screen, shell, systemPreferences } = require('electron');
+const {
+  app,
+  clipboard,
+  ipcMain,
+  desktopCapturer,
+  powerSaveBlocker,
+  screen,
+  shell,
+  systemPreferences,
+} = require('electron');
 const os = require('os');
 const { restartAsAdmin } = require('./admin');
 const autostart = require('./autostart');
-const clipboardSync = require('./clipboard-sync');
+const clipboardSync = require('./clipboard-sync').create(clipboard);
 const { config, save, randomId, randomPassword, encrypt, decrypt } = require('./config');
 const history = require('./history');
 const input = require('./input');
@@ -16,10 +25,10 @@ const windows = require('./windows');
 const mac = process.platform === 'darwin';
 const SCREEN_RECORDING = 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture';
 
-let sharedRect = null; // the display being shared, in the units the input module needs
 let awake = null;
 
 const settings = () => ({
+  version: app.getVersion(),
   id: config.id,
   token: config.token,
   permKey: decrypt(config.permKey || ''),
@@ -63,7 +72,7 @@ async function listScreens() {
 
 function shareDisplay(id) {
   const display = screen.getAllDisplays().find(d => String(d.id) === id) || screen.getPrimaryDisplay();
-  sharedRect = mac ? display.bounds : screen.dipToScreenRect(null, display.bounds);
+  input.share(mac ? display.bounds : screen.dipToScreenRect(null, display.bounds));
 }
 
 function askMacAccess() {
@@ -78,9 +87,7 @@ function setSession(role, label) {
   awake = null;
   if (!role) {
     clipboardSync.stop();
-    input.releaseAll();
-    input.pointer?.stop();
-    sharedRect = null;
+    input.stop();
     windows.hideBar();
     return;
   }
@@ -107,7 +114,7 @@ function register() {
     sources: listScreens,
     'share-display': shareDisplay,
     release: input.releaseAll,
-    'viewer-draws-pointer': () => input.pointer?.start(shape => windows.send('pointer', shape)),
+    'viewer-draws-pointer': input.viewerDrawsPointer,
     session: setSession,
     'clip-write': clipboardSync.write,
     'file-open': files.open,
@@ -120,7 +127,7 @@ function register() {
     'share-clipboard': setShareClipboard,
   };
   for (const [name, handler] of Object.entries(handlers)) ipcMain.handle(name, (event, ...args) => handler(...args));
-  ipcMain.on('input', (event, message) => sharedRect && input.handle(message, sharedRect));
+  ipcMain.on('input', (event, message) => input.handle(message));
   ipcMain.on('bar-stop', () => windows.send('stop'));
 }
 

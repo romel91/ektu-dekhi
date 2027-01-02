@@ -93,6 +93,7 @@ module.exports = {
   showBar,
   hideBar: () => bar.hide(),
   allowQuit: () => (quitting = true),
+  page: () => main.webContents,
   send: (channel, ...args) => main.webContents.send(channel, ...args),
   ignoreMenuShortcuts: on => main.webContents.setIgnoreMenuShortcuts(on),
 };

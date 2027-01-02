@@ -4,6 +4,7 @@ const pointer = require('./pointer-windows');
 let SendInput,
   GetSystemMetrics,
   isAdmin = () => 0,
+  setUpPointer = () => {},
   available = false;
 try {
   const koffi = require('koffi'),
@@ -12,7 +13,7 @@ try {
   GetSystemMetrics = user32.func('int __stdcall GetSystemMetrics(int i)');
   isAdmin = koffi.load('shell32.dll').func('int __stdcall IsUserAnAdmin()');
   available = true;
-  pointer.setUp(user32);
+  setUpPointer = () => pointer.setUp(user32);
 } catch (e) {
   console.error('Mouse and keyboard control is unavailable:', e.message);
 }
@@ -145,4 +146,4 @@ function releaseAll() {
   buttons.clear();
   pointer.show();
 }
-module.exports = { pointer, available, handle, releaseAll, isAdmin: () => !!isAdmin(), toAbsolute, SC };
+module.exports = { pointer, setUpPointer, available, handle, releaseAll, isAdmin: () => !!isAdmin(), toAbsolute, SC };

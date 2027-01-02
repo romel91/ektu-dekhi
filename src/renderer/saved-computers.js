@@ -1,17 +1,14 @@
 // The home screen's tiles, and the password question for computers without a saved one.
 import { $, digits, element, iconButton, setPicture, spaced, toast } from './dom.js';
-import { askIfOnline } from './signalling.js';
 import { state } from './state.js';
 
-const ANSWER_MS = 3000; // the server reports a missing computer well within this
-const live = {}; // id -> true or false once known
-let missing = new Set();
-let round = 0;
+// Computers the last call did not find. The server has no way to ask without calling.
+const offline = new Set();
 let menuFor = null;
 let connectSaved = () => {};
 
 export const nameOf = id => state.saved.find(pc => pc.id === id)?.name || spaced(id);
-export const isOnline = id => live[id];
+export const isOffline = id => offline.has(id);
 
 export function showSaved(computers = state.saved) {
   state.saved = computers;
@@ -30,18 +27,16 @@ function tile(pc) {
   item.dataset.id = pc.id;
   item.dataset.ready = pc.ready;
   const name = pc.name || 'Computer';
-  const status = live[pc.id] ? 'Online' : live[pc.id] === false ? 'Offline' : 'Checking...';
 
   const picture = element('div', '', 'scr');
   setPicture(picture, pc.pic);
   picture.dataset.go = pc.ready ? 'Connect' : 'Connect with password';
   const line = element('span', '', 'st');
-  line.title = status;
-  line.append(element('span', '', `dot ${live[pc.id] ? 'on' : 'off'}`), element('span', spaced(pc.id)));
+  line.append(element('span', `${spaced(pc.id)}${isOffline(pc.id) ? ' (was offline)' : ''}`));
 
   const open = element('button', '', 'pc');
   open.append(picture, element('b', name), line);
-  open.setAttribute('aria-label', `Connect to ${name}, ${status}`);
+  open.setAttribute('aria-label', `Connect to ${name}${isOffline(pc.id) ? ', was offline' : ''}`);
   open.onclick = () => (pc.ready ? connectSaved(pc.id) : askPassword(pc.id));
 
   const star = iconButton('star', pc.fav ? 'Remove from favorites' : 'Add to favorites', 'fav');
@@ -69,22 +64,10 @@ function openMenu(pc, x, y) {
   menu.style.top = `${Math.min(y, innerHeight - menu.offsetHeight - 8)}px`;
 }
 
-export function setLive(id, on) {
-  if (!on) missing.add(id);
-  if (live[id] === on) return;
-  live[id] = on;
-  if (state.saved.some(pc => pc.id === id)) showSaved();
-}
-
-export function checkOnline() {
-  if (!state.online || state.session || document.hidden) return;
-  const current = ++round;
-  missing = new Set();
-  for (const { id } of state.saved) askIfOnline(id);
-  setTimeout(() => {
-    if (current !== round || !state.online) return;
-    for (const { id } of state.saved) if (!missing.has(id)) setLive(id, true);
-  }, ANSWER_MS);
+export function setOffline(id, off) {
+  if (off) offline.add(id);
+  else offline.delete(id);
+  showSaved();
 }
 
 export function askPassword(id, error = '') {

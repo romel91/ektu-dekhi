@@ -52,9 +52,3 @@ function send(message) {
 export function signal(session, type, payload) {
   send({ type, dst: session.peer, payload: { type: 'data', connectionId: session.sid, ...payload } });
 }
-
-// The server answers EXPIRE when that computer is not there, and nothing when it is. The computer itself ignores this.
-export function askIfOnline(id) {
-  const candidate = { candidate: '', sdpMid: '0', sdpMLineIndex: 0 };
-  send({ type: 'CANDIDATE', dst: peerOf(id), payload: { type: 'data', connectionId: 'dc_probe', candidate } });
-}

@@ -4,7 +4,7 @@ import { $, say, spaced, toast } from './dom.js';
 import { isFileChannel, receiveFile } from './file-transfer.js';
 import { newOneTimePassword } from './passwords.js';
 import { applyInput, showPointer } from './remote-input.js';
-import { askPassword, nameOf, saveBlurredPicture, setLive, showSaved } from './saved-computers.js';
+import { askPassword, nameOf, saveBlurredPicture, setOffline, showSaved } from './saved-computers.js';
 import { applyQuality, shareScreen, withStartBitrate } from './screen-share.js';
 import { idOf, isOurs, peerOf, signal } from './signalling.js';
 import { state, tell } from './state.js';
@@ -49,6 +49,7 @@ export async function dial(id, keyReady, oneClick) {
 
 function sendOffer(session) {
   signal(session, 'OFFER', {
+    connectionId: session.callId,
     sdp: session.pc.localDescription.toJSON(),
     label: 'ctl',
     reliable: true,
@@ -65,22 +66,26 @@ export function onSignal(message) {
   });
 }
 
+// The signalling server passes on only one offer and one answer per ID, so each reconnect uses a new one: 'id-1', 'id-2'.
+const belongsTo = ({ sid }, id) => id === sid || String(id).startsWith(`${sid}-`);
+
 async function handleSignal({ type, src, payload = {} }) {
   const session = state.session;
+  if (!isOurs(src)) return;
   if (type === 'OFFER' && !session) return answerCall(src, payload);
-  if (type === 'EXPIRE') setLive(idOf(src), false);
   if (!session || src !== session.peer) return;
   if (type === 'EXPIRE') {
     if (session.role === 'viewer' && !session.pc.remoteDescription) {
+      setOffline(session.id, true);
       end('That PC is not online. Check the ID and that Ektu Dekhi is open there.');
     }
     return;
   }
-  if (type === 'OFFER' && session.lostSince && payload.connectionId !== session.sid) {
+  if (type === 'OFFER' && session.lostSince && !belongsTo(session, payload.connectionId)) {
     end('The connection was lost.'); // the other side gave up on this session and is calling again
     return answerCall(src, payload);
   }
-  if (payload.connectionId !== session.sid) return;
+  if (!belongsTo(session, payload.connectionId)) return;
   if (type === 'OFFER') return answerReconnect(session, payload);
   if (type === 'ANSWER' && session.role === 'viewer') return acceptAnswer(session, payload);
   if (type === 'CANDIDATE') {
@@ -90,7 +95,7 @@ async function handleSignal({ type, src, payload = {} }) {
 }
 
 async function answerCall(src, { connectionId, sdp }) {
-  if (typeof connectionId !== 'string' || !sdp || !isOurs(src)) return;
+  if (typeof connectionId !== 'string' || !sdp) return;
   const session = open('host', src, connectionId);
   await sendAnswer(session, sdp.sdp);
 }
@@ -98,11 +103,16 @@ async function answerCall(src, { connectionId, sdp }) {
 async function sendAnswer(session, sdp) {
   await session.pc.setRemoteDescription({ type: 'offer', sdp });
   await session.pc.setLocalDescription();
-  signal(session, 'ANSWER', { sdp: session.pc.localDescription.toJSON(), browser: 'Chrome' });
+  signal(session, 'ANSWER', {
+    connectionId: session.callId,
+    sdp: session.pc.localDescription.toJSON(),
+    browser: 'Chrome',
+  });
   addWaitingCandidates(session);
 }
 
-async function acceptAnswer(session, { sdp }) {
+async function acceptAnswer(session, { connectionId, sdp }) {
+  if (connectionId !== session.callId) return; // a late answer to an earlier attempt
   if (session.pc.signalingState !== 'have-local-offer') return;
   if (session.authed && !sameComputer(session, sdp.sdp)) return;
   await session.pc.setRemoteDescription({ type: 'answer', sdp: sdp.sdp });
@@ -117,7 +127,7 @@ function addWaitingCandidates(session) {
 
 function open(role, peer, sid) {
   const pc = new RTCPeerConnection({ iceServers: state.cfg.iceServers || ICE_SERVERS });
-  const session = { role, peer, sid, pc, id: idOf(peer), waitingCandidates: [], authed: false };
+  const session = { role, peer, sid, callId: sid, pc, id: idOf(peer), waitingCandidates: [], authed: false };
   state.session = session;
   session.timer = setTimeout(() => {
     if (state.session !== session || session.authed) return;
@@ -162,11 +172,14 @@ function startReconnect(session) {
 export async function reconnect(session) {
   if (session.pc.signalingState === 'have-local-offer') await session.pc.setLocalDescription({ type: 'rollback' });
   await session.pc.setLocalDescription(await session.pc.createOffer({ iceRestart: true }));
+  session.calls = (session.calls || 0) + 1;
+  if (session.newCallIds) session.callId = `${session.sid}-${session.calls}`;
   sendOffer(session);
 }
 
-async function answerReconnect(session, { sdp }) {
+async function answerReconnect(session, { connectionId, sdp }) {
   if (session.role !== 'host' || !session.authed || !sdp || !sameComputer(session, sdp.sdp)) return;
+  session.callId = connectionId;
   await sendAnswer(session, sdp.sdp);
 }
 
@@ -276,6 +289,7 @@ async function onRefused(session, why) {
 
 async function startViewing(session, host) {
   session.authed = true;
+  session.newCallIds = !!host.version; // 1.3.1 and older would take a new one for another caller
   $('rid').value = '';
   $('rpw').value = '';
   say('');
@@ -292,9 +306,15 @@ async function startViewing(session, host) {
   if ($('keep').checked || session.saved) {
     showSaved(await api.savePc(session.id, String(host.name), host.fixed ? session.key : ''));
   }
-  setLive(session.id, true);
+  setOffline(session.id, false);
   setTimeout(() => state.session === session && !session.hasPicture && saveBlurredPicture(session.id), 4000);
-  tell(session, { t: 'start', quality: $('qual').value, os: state.cfg.mac ? 'mac' : 'win', pointer: true });
+  tell(session, {
+    t: 'start',
+    quality: $('qual').value,
+    os: state.cfg.mac ? 'mac' : 'win',
+    pointer: true,
+    version: state.cfg.version,
+  });
 }
 
 function showScreens(displays) {
@@ -353,6 +373,7 @@ async function startHosting(session, key) {
     t: 'ok',
     proof,
     name: cfg.name,
+    version: cfg.version,
     os: cfg.mac ? 'mac' : 'win',
     fixed: session.usedFixed,
     displays: session.sources.map(({ display, name }) => ({ display, name })),
@@ -364,7 +385,8 @@ async function startHosting(session, key) {
 
 async function onMessage(session, message) {
   if (message.t === 'clip') {
-    if (state.shareClipboard && typeof message.text === 'string') await api.clipWrite(message.text);
+    // Not awaited: clicks that come after it must not wait for the clipboard.
+    if (state.shareClipboard && typeof message.text === 'string') api.clipWrite(message.text).catch(console.error);
   } else if (message.t === 'sdp') await onDescription(session, message.d);
   else if (session.role === 'viewer') await onHostMessage(session, message);
   else await onViewerMessage(session, message);
@@ -404,6 +426,7 @@ async function onViewerMessage(session, message) {
 async function onStart(session, message) {
   session.viewerMac = message.os === 'mac';
   session.quality = message.quality;
+  api.log(`session started, other side has version ${String(message.version || '1.3.1 or older').slice(0, 20)}`);
   await checkControl();
   if (message.pointer === true) await api.viewerDrawsPointer(); // older versions cannot draw it
   if (!state.cfg.control) {

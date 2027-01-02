@@ -10,12 +10,11 @@ import {
   showIdentity,
 } from './passwords.js';
 import { sendCombo, setUpViewerInput } from './remote-input.js';
-import { askPassword, checkOnline, setUpSavedComputers, showSaved } from './saved-computers.js';
+import { askPassword, setUpSavedComputers, showSaved } from './saved-computers.js';
 import { dial, end, onSignal, setUpSession } from './session.js';
 import { connect } from './signalling.js';
 import { state, tell } from './state.js';
 
-const CHECK_ONLINE_EVERY_MS = 60000;
 const MAC_KEYS = [
   ['Spotlight', 'MetaLeft+Space'],
   ['Switch app', 'MetaLeft+Tab'],
@@ -204,15 +203,11 @@ async function start() {
   showIdentity();
   showSaved(state.cfg.saved);
   connect({
-    onOnline: () => {
-      showNetwork(true);
-      checkOnline();
-    },
+    onOnline: () => showNetwork(true),
     onOffline: () => showNetwork(false),
     onIdTaken: replaceTakenId,
     onMessage: onSignal,
   });
-  setInterval(checkOnline, CHECK_ONLINE_EVERY_MS);
 }
 
 start();

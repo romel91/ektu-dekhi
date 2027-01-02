@@ -40,6 +40,9 @@ async function oneTimePassword() {
   const password = await host.run(`$('mypw').textContent`);
   await connect(password);
   await viewer.until(VIDEO, 'video');
+  // Both copies share one mouse and keyboard. What the viewer's own window receives would be sent once more.
+  await viewer.run('moveTo(screen.width - 60, 300)');
+  await host.command('Page.bringToFront');
   const size = `$('screen').videoWidth + 'x' + $('screen').videoHeight`;
   pass('video', await viewer.run(`${size} + ', sound tracks ' + $('screen').srcObject.getAudioTracks().length`));
   return password;
@@ -182,6 +185,7 @@ async function reconnects() {
   // A new route offered by someone with another certificate must be ignored.
   const kept = await route(host);
   await viewer.run(`signal(state.session, 'OFFER', {
+    connectionId: state.session.sid + '-evil',
     sdp: { type: 'offer', sdp: state.session.pc.localDescription.sdp
       .replace(/(a=fingerprint:sha-256 )../g, '$100').replace(/ice-ufrag:\\S+/g, 'ice-ufrag:evil') },
     label: 'ctl', reliable: true, serialization: 'json', browser: 'Chrome', metadata: null })`);
@@ -209,12 +213,11 @@ async function savedComputer() {
   assert(await viewer.run(`state.saved[0].pic?.length > 2000`), 'no picture');
   pass('fixed password, saved with its picture');
 
-  await viewer.run(`setLive(state.saved[0].id, false); checkOnline()`);
-  await viewer.until(`isOnline('${hostId}') === true`, 'shown as online');
   await viewer.run(`api.savePc('100000001', 'Office PC', '').then(showSaved)`);
-  await viewer.run('checkOnline()');
-  await viewer.until(`isOnline('100000001') === false`, 'shown as offline');
-  pass('online and offline shown');
+  await viewer.run(`askPassword('100000001'); $('rpw').value = '${FIXED}'; $('pwform').requestSubmit()`);
+  await viewer.until(`isOffline('100000001') && !state.session`, 'shown as offline');
+  assert.equal(await viewer.run(`isOffline('${hostId}')`), false);
+  pass('a computer that is off is shown as offline');
 
   await viewer.run(`api.editPc('${hostId}', { nick: 'My desk', fav: true }).then(showSaved)`);
   await viewer.screenshot('home.png');
@@ -237,7 +240,7 @@ async function oneClick() {
   pass('blurred picture when there is no wallpaper');
 
   const log = path.join(folder, String(HOST_PORT), 'session.log');
-  for (let i = 0; i < 40 && !fs.existsSync(log); i++) await sleep(500);
+  for (let i = 0; i < 40 && !/fps=/.test(fs.readFileSync(log, 'utf8')); i++) await sleep(500);
   assert.match(fs.readFileSync(log, 'utf8'), /fps=\d+ mbps=/);
   pass('performance log');
   await disconnect();

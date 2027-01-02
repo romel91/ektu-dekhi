@@ -1,6 +1,10 @@
 // The only bridge between the windows and the main process. The handlers are in src/main/ipc.js.
 const { contextBridge, ipcRenderer } = require('electron');
 
+// On Windows, input skips the main process, see src/main/input/process.js.
+let inputPort = null;
+ipcRenderer.on('input-port', event => (inputPort = event.ports[0]));
+
 const call =
   name =>
   (...args) =>
@@ -34,7 +38,7 @@ contextBridge.exposeInMainWorld('api', {
   historyAdd: call('history-add'),
   historyOpen: call('history-open'),
   shareClipboard: call('share-clipboard'),
-  input: message => ipcRenderer.send('input', message),
+  input: message => (inputPort ? inputPort.postMessage(message) : ipcRenderer.send('input', message)),
   barStop: () => ipcRenderer.send('bar-stop'),
   onClip: fn => ipcRenderer.on('clip', (event, text) => fn(text)),
   onPointer: fn => ipcRenderer.on('pointer', (event, shape) => fn(shape)),

@@ -1,6 +1,5 @@
 // While someone controls this computer, its pointer is made transparent, so it is not part of the shared picture.
 // The viewer draws the pointer itself, without any delay. As soon as a person here moves the mouse, it is back.
-const guardProcess = require('./pointer-guard');
 
 const CHECK_MS = 30;
 const TARGET_MS = 200; // Windows may apply a position a moment later
@@ -30,7 +29,6 @@ let api = null;
 let byHandle = null; // pointer handle -> CSS name
 let onShape = null;
 let timer = null;
-let guard = null;
 let hidden = false;
 let targets = []; // where we put the pointer lately: [time, x, y]
 let localUntil = 0;
@@ -80,8 +78,6 @@ function stop() {
   onShape = null;
   lastShape = '';
   targets = [];
-  guard?.kill();
-  guard = null;
 }
 
 // Called after every remote pointer position, in screen pixels.
@@ -93,7 +89,6 @@ function moved(x, y) {
 }
 
 function hide() {
-  guard ||= guardProcess.start();
   const and = Buffer.alloc(128, 0xff);
   const xor = Buffer.alloc(128, 0);
   for (const id of Object.keys(SHAPES)) api.set(api.create(null, 0, 0, 32, 32, and, xor), Number(id));
